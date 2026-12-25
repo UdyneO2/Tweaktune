@@ -1058,10 +1058,14 @@ class MainActivity : Activity() {
     private fun pressScale(v: View) {
         v.setOnTouchListener { view, ev ->
             when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> view.animate().cancel()
-                    .animate().scaleX(0.95f).scaleY(0.95f).setDuration(90).start()
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> view.animate().cancel()
-                    .animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+                MotionEvent.ACTION_DOWN -> {
+                    view.animate().cancel()
+                    view.animate().scaleX(0.95f).scaleY(0.95f).setDuration(90).start()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    view.animate().cancel()
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+                }
             }
             false
         }
