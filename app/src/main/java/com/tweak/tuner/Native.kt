@@ -16,6 +16,7 @@ object Native {
     const val M_DISPLAY = 8
     const val M_WM = 16
     const val M_RENDERER = 32
+    const val M_ANIM = 64
 
     // Renderer, harus sama dengan TC_R_*
     const val R_DEFAULT = 0

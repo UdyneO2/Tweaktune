@@ -23,6 +23,7 @@ static const Module MODS[] = {
     {TC_M_DISPLAY,  "display",  "Display"},
     {TC_M_WM,       "wm",       "Ukuran layar & DPI"},
     {TC_M_RENDERER, "renderer", "Renderer per game"},
+    {TC_M_ANIM,     "anim",     "Animasi / UI"},
 };
 
 static const char *const RD_NAME[TC_R_COUNT] = {"default", "native", "angle", "gamedriver", "prerelease"};
@@ -79,6 +80,17 @@ static const Tweak M_DISPLAY[] = {
     {"display_manager", "com.android.server.display.feature.flags.enable_vsync_low_power_vote", "false"},
     {"display_manager", "com.android.server.display.feature.flags.enable_vsync_low_light_vote", "false"},
     {"display_manager", "com.android.server.display.feature.flags.idle_screen_refresh_rate_timeout", "false"},
+};
+
+/* ───────────── ANIMASI / UI ───────────── */
+static const Tweak M_ANIM[] = {
+    {"@settings", "window_animation_scale", "0.5"},
+    {"@settings", "transition_animation_scale", "0.5"},
+    {"@settings", "animator_duration_scale", "0.5"},
+    {"@settings", "always_finish_activities", "0"},
+};
+static const Section ANIM[] = {
+    {"Animasi / UI", M_ANIM, N(M_ANIM)},
 };
 
 /* ───────────── DAILY (modul tweak) ───────────── */
@@ -295,7 +307,7 @@ static const char STATUS[] =
     "#!/system/bin/sh\n"
     "D=/data/local/tmp\n"
     "any=0\n"
-    "for x in tweak overlay fps display wm renderer; do\n"
+    "    for x in tweak overlay fps display wm renderer anim; do\n"
     "  if [ -s \"$D/tweak_tuner.$x.bak\" ]; then echo \"MOD $x=1\"; any=1; else echo \"MOD $x=0\"; fi\n"
     "done\n"
     "[ -s \"$D/tweak_tuner.bak\" ] && any=1\n"
@@ -340,7 +352,7 @@ unsigned tc_module_from_name(const char *s) {
 }
 
 unsigned tc_default_modules(TcProfile p) {
-    return p == TC_PROFILE_DAILY ? (TC_M_TWEAK | TC_M_WM) : TC_M_ALL;
+    return p == TC_PROFILE_DAILY ? (TC_M_TWEAK | TC_M_WM | TC_M_ANIM) : TC_M_ALL;
 }
 
 static unsigned eff_mask(const TcConfig *c) {
@@ -511,7 +523,7 @@ static void emit_overlay(Buf *b, const TcConfig *c) {
         bf(b, "dput 'game_overlay' '%s' 'mode=2,downscaleFactor=%.2f,fps=%d:mode=3,downscaleFactor=%.2f,fps=%d'\n",
            tok, c->scale, c->fps, c->scale, fps_bat);
     bf(b, "sleep 1\n");
-    for (s = c->games; (s = next_pkg(s, tok, sizeof tok)) != NULL;)
+    for (s = c->games ? c->games : ""; (s = next_pkg(s, tok, sizeof tok)) != NULL;)
         bf(b, "bk @game '%s' set\n"
                "if cmd game set --mode performance --fps %d '%s' </dev/null >/dev/null 2>&1; then echo \"MODE perf %s\"; "
                "else echo \"GAGAL game %s\"; fail=1; fi\n",
@@ -525,7 +537,7 @@ static void emit_fps(Buf *b, const TcConfig *c) {
     int any = 0;
     for (s = c->games ? c->games : ""; (s = next_pkg(s, tok, sizeof tok)) != NULL;) any = 1;
     if (!any) { bf(b, "echo \"(tidak ada game dipilih)\"\n"); return; }
-    for (s = c->games; (s = next_pkg(s, tok, sizeof tok)) != NULL;)
+    for (s = c->games ? c->games : ""; (s = next_pkg(s, tok, sizeof tok)) != NULL;)
         bf(b, "bk @game '%s' reset\n"
                "if cmd game set --mode performance --fps %d '%s' </dev/null >/dev/null 2>&1; then echo \"FPS %d %s\"; "
                "else echo \"GAGAL fps %s\"; fail=1; fi\n",
@@ -634,6 +646,7 @@ int tc_build_apply(const TcConfig *c, char *out, size_t cap, char *err, size_t e
         case TC_M_OVERLAY:  mod_begin(&b, &MODS[i], 0); emit_overlay(&b, c); break;
         case TC_M_FPS:      mod_begin(&b, &MODS[i], 1); emit_fps(&b, c); break;
         case TC_M_DISPLAY:  mod_begin(&b, &MODS[i], 1); emit_flat(&b, M_DISPLAY, N(M_DISPLAY)); break;
+        case TC_M_ANIM:     mod_begin(&b, &MODS[i], 0); emit_sections(&b, ANIM, N(ANIM)); break;
         case TC_M_WM:       mod_begin(&b, &MODS[i], 0); emit_wm(&b, c); break;
         case TC_M_RENDERER: mod_begin(&b, &MODS[i], 0); emit_renderer(&b, c); break;
         }

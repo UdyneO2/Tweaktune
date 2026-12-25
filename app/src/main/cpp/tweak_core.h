@@ -16,7 +16,8 @@ enum {
     TC_M_DISPLAY  = 8,   /* flag display_manager (refresh tidak turun) */
     TC_M_WM       = 16,  /* wm size + wm density                       */
     TC_M_RENDERER = 32,  /* renderer per game (ANGLE / native / driver)*/
-    TC_M_ALL      = 63
+    TC_M_ANIM     = 64,  /* animasi / UI: skala animasi + always-finish */
+    TC_M_ALL      = 127
 };
 
 /* Renderer per game */
