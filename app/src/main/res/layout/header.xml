@@ -140,6 +140,15 @@
     </LinearLayout>
 
 
+    <!-- Darurat: satu tombol untuk mengembalikan semua tweak -->
+    <Button
+        android:id="@+id/btnResetAll"
+        style="@style/Tweak.Button.Filled"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="Reset semua"/>
+
     <!-- Parameter: FPS + Skala -->
     <LinearLayout
         android:layout_width="match_parent"

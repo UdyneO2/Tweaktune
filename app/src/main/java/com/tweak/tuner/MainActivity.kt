@@ -210,6 +210,7 @@ class MainActivity : Activity() {
         etSize = header.findViewById(R.id.etSize)
         etDpi = header.findViewById(R.id.etDpi)
         header.findViewById<View>(R.id.cardProfile).setOnClickListener { showProfileDialog() }
+        header.findViewById<Button>(R.id.btnResetAll).setOnClickListener { resetAll() }
         llModules = header.findViewById(R.id.llModules)
         swAll = header.findViewById(R.id.swAll)
 
@@ -230,6 +231,7 @@ class MainActivity : Activity() {
 
         footer.findViewById<Button>(R.id.btnAll).setOnClickListener { selected.addAll(items.map { it.pkg }); applyChecks() }
         footer.findViewById<Button>(R.id.btnNone).setOnClickListener { selected.clear(); applyChecks() }
+        footer.findViewById<Button>(R.id.btnApplyGames).setOnClickListener { applyGames() }
         swAll.setOnCheckedChangeListener { _, _ -> reload() }
         buildModuleCards()
         list.setOnItemLongClickListener { _, _, pos, _ ->
@@ -317,13 +319,14 @@ class MainActivity : Activity() {
     /** Memilih profil = reset semua modul dulu, lalu terapkan tweak profil baru. Standar = cukup reset semua. */
     private fun activateProfile(p: Int) {
         if (liveRunning) return toast("Masih ada proses yang berjalan")
+        if (p != Native.STANDARD && !gate()) return
         val apply = buildApply(0, p) ?: return
         // Reset semua modul supaya tweak profil lama (termasuk modul bersama) tidak tertinggal.
         val revert = if (p == Native.STANDARD) null else try { Native.buildRevert(0) } catch (e: Throwable) { null }
         val s = if (revert != null) revert + "\n" + apply else apply
         savePrefs()
         DebugLog.d("aktifkan profil ${profileName(p)}")
-        runLive(s)
+        runLive(s, p != Native.STANDARD)
     }
 
     /** Baca profil aktif dari perangkat (penanda + nilai tweak + backup modul). Dipanggil saat dibuka dan setelah tiap proses. */
@@ -593,6 +596,36 @@ class MainActivity : Activity() {
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
+    /** Gate sebelum tweak: Shizuku berjalan, izin ada, dan perangkat cukup didukung. */
+    private fun gate(): Boolean {
+        val running = try { Shizuku.pingBinder() } catch (e: Throwable) { false }
+        val granted = running && try {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        } catch (e: Throwable) { false }
+        if (!running || !granted) {
+            val msg = if (!running) "Shizuku belum berjalan." else "Izin Shizuku belum diberikan."
+            AlertDialog.Builder(this).setTitle("Setup belum selesai")
+                .setMessage("$msg Jalankan setup dulu sebelum menerapkan tweak.")
+                .setPositiveButton("Buka setup") { _, _ -> startActivity(Intent(this, SetupActivity::class.java)) }
+                .setNegativeButton("Batal", null).show()
+            return false
+        }
+        val checks = try { DeviceCheck.run(this) } catch (e: Throwable) {
+            DebugLog.d("device check gagal: ${e.javaClass.simpleName}: ${e.message}")
+            toast("Cek perangkat gagal")
+            return false
+        }
+        val total = checks.sumOf { it.score }
+        if (total < 5) {
+            val detail = checks.joinToString("\n") { "• ${it.name}: ${it.score}/2 — ${it.note}" }
+            AlertDialog.Builder(this).setTitle("Perangkat belum didukung")
+                .setMessage("Nilai dukungan $total/10. Tweak tidak diterapkan.\n\n$detail")
+                .setPositiveButton("Mengerti", null).show()
+            return false
+        }
+        return true
+    }
+
     // ───── Panel log ─────
     private var typer: ValueAnimator? = null
     private var pulse: ObjectAnimator? = null
@@ -663,7 +696,7 @@ class MainActivity : Activity() {
     }
 
     /** Proses panjang: jalan di latar belakang, log dibaca tiap 0,5 detik dan tampil langsung. */
-    private fun runLive(script: String) {
+    private fun runLive(script: String, rollbackOnFail: Boolean = false) {
         if (liveRunning) return toast("Masih ada proses yang berjalan")
         withService { s ->
             liveRunning = true
@@ -696,7 +729,18 @@ class MainActivity : Activity() {
                         if (m != null) {
                             val code = m.groupValues[1]
                             DebugLog.d("runLive selesai, kode $code")
-                            runOnUiThread { logEnd(if (code == "0") "Selesai ✔" else "Selesai · kode $code") }
+                            if (code != "0" && rollbackOnFail) {
+                                // Terapkan gagal: kembalikan semua modul dari backup supaya layar tidak terkunci.
+                                val revOut = try {
+                                    val rev = Native.buildRevert(0)
+                                    if (rev != null) s.exec("#nolog\n$rev") else "(script reset kosong)"
+                                } catch (e: Exception) { "ERR: ${e.message}" }
+                                DebugLog.d("apply gagal (kode $code), reset semua dijalankan")
+                                val msg = (text + "\n\nTerapkan gagal (kode $code). Mengembalikan semua modul ke bawaan...\n" + revOut).trim()
+                                runOnUiThread { logLive(msg); logEnd("Dikembalikan") }
+                            } else {
+                                runOnUiThread { logEnd(if (code == "0") "Selesai ✔" else "Selesai · kode $code") }
+                            }
                             checkStatus()
                             return@Thread
                         }
@@ -755,7 +799,33 @@ class MainActivity : Activity() {
 
     private fun applyModule(mask: Int) {
         val prof = if (profile == Native.STANDARD) Native.GAMING else profile
-        buildApply(mask, prof)?.let { savePrefs(); runLive(it) }
+        if (!gate()) return
+        buildApply(mask, prof)?.let { savePrefs(); runLive(it, true) }
+    }
+
+    /** Terapkan overlay + kunci FPS hanya untuk game yang dipilih di daftar. */
+    private fun applyGames() {
+        if (selected.isEmpty()) return toast("Pilih game dulu")
+        val prof = if (profile == Native.STANDARD) Native.GAMING else profile
+        if (!gate()) return
+        buildApply(Native.M_OVERLAY or Native.M_FPS, prof)?.let { savePrefs(); runLive(it, true) }
+    }
+
+    /** Darurat: satu tombol untuk mengembalikan semua modul ke bawaan, selalu bisa dipakai. */
+    private fun resetAll() {
+        val script = try { Native.buildRevert(0) } catch (e: Throwable) {
+            DebugLog.d("buildRevert gagal: ${e.javaClass.simpleName}: ${e.message}")
+            toast("Library native gagal dimuat (cek ABI)"); return
+        } ?: return toast("Gagal membuat script reset")
+        withService { s ->
+            logStart()
+            DebugLog.d("reset semua")
+            Thread {
+                val out = try { s.exec(script) } catch (e: Exception) { "ERR: ${e.message}" }
+                DebugLog.d("reset semua selesai: ${out.length} karakter")
+                runOnUiThread { log(out.ifBlank { "(tanpa output)" }); checkStatus() }
+            }.start()
+        }
     }
 
     private fun resetModule(mask: Int) {
@@ -806,7 +876,7 @@ class MainActivity : Activity() {
     private fun buildModuleCards() {
         addModule("Tweak sistem", "Tweak device_config sesuai mode (Gaming / Harian)", Native.M_TWEAK)
         addModule("Game overlay", "FPS maks + skala resolusi + mode performa untuk game terpilih", Native.M_OVERLAY)
-        addModule("Kunci FPS / refresh rate", "Kunci frame rate dan refresh rate sesuai kolom FPS", Native.M_FPS)
+        addModule("Kunci FPS", "Kunci FPS per game terpilih (mode performa) sesuai kolom FPS", Native.M_FPS)
         addModule("Display", "Refresh rate tidak turun saat idle / daya rendah", Native.M_DISPLAY)
         addModule("Ukuran layar & DPI", "wm size dan wm density dari kolom di atas", Native.M_WM)
         val card = newCard("Renderer per game",
@@ -985,8 +1055,11 @@ class MainActivity : Activity() {
             v.findViewById<View>(R.id.divider).visibility = if (position == items.size - 1) View.GONE else View.VISIBLE
             v.findViewById<TextView>(R.id.title).text = a.label
             val r = rend[a.pkg]
+            val tags = mutableListOf<String>()
+            if (r != null) tags += Native.RENDERER_LABELS[r]
+            if (sel) tags += "Overlay + FPS"
             v.findViewById<TextView>(R.id.sub).text =
-                a.pkg + if (r != null) " · ${Native.RENDERER_LABELS[r]}" else ""
+                a.pkg + if (tags.isNotEmpty()) " · " + tags.joinToString(" · ") else ""
             v.findViewById<ImageView>(R.id.icon).setImageDrawable(icons[a.pkg])
             v.findViewById<CheckBox>(R.id.check).isChecked = sel
             return v
@@ -1186,7 +1259,9 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(0, dp(8), 0, 0)
                 addView(b("Jalankan", R.style.Tweak_Button_Filled) {
-                    if (safePath(sc.path)) runLive(scriptCmd(sc.path)) else toast("Nama file tidak aman")
+                    if (gate()) {
+                        if (safePath(sc.path)) runLive(scriptCmd(sc.path)) else toast("Nama file tidak aman")
+                    }
                 })
                 addView(b("Lihat", R.style.Tweak_Button_Tonal) { viewScript(sc.path) })
                 addView(b("Hapus", R.style.Tweak_Button_Tonal) { confirmDelete(sc.path, title) })
@@ -1275,6 +1350,7 @@ class MainActivity : Activity() {
     }
 
     private fun termExec(script: String, refresh: Boolean) {
+        if (refresh && !gate()) return
         val s = svc ?: ShellHub.svc ?: return termAppend("Shizuku belum siap / izin belum diberikan\n\n")
         if (termBusy) return termAppend("(masih ada perintah berjalan, tunggu)\n\n")
         termBusy = true
@@ -1374,6 +1450,7 @@ class MainActivity : Activity() {
 
     private fun applyDns() {
         val v = dnsOptions.getOrNull(rgDns.checkedRadioButtonId - 4000)?.second ?: return toast("Pilih opsi DNS")
+        if (!gate()) return
         val host = if (v == "custom") etDnsHost.text.toString().trim() else v
         val script = when {
             v == "auto" -> "settings put global private_dns_mode opportunistic\nsettings delete global private_dns_specifier\n"

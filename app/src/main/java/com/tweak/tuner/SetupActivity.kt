@@ -145,6 +145,13 @@ class SetupActivity : Activity() {
         btnGrant.isEnabled = running && !granted
 
         if (granted && !launched) {
+            val checks = try { DeviceCheck.run(this) } catch (e: Throwable) { emptyList() }
+            val total = checks.sumOf { it.score }
+            if (checks.isNotEmpty() && total < 5) {
+                tvProgress.text = "Perangkat belum didukung ($total/10)"
+                if (idResult.visibility != View.VISIBLE) identify()
+                return
+            }
             launched = true
             tvProgress.postDelayed({
                 startActivity(Intent(this, MainActivity::class.java))

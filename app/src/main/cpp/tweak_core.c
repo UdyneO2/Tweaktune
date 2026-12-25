@@ -115,15 +115,16 @@ static const Section DAILY[] = {
  * memakan stdin (penyebab loop reset berhenti setelah baris pertama). */
 static const char PRE[] =
     "#!/system/bin/sh\n"
+    "fail=0\n"
     "bk() { grep -q \"^$1 $2 \" \"$BK\" || echo \"$1 $2 $3\" >> \"$BK\"; }\n"
     "dput() { old=$(device_config get \"$1\" \"$2\" 2>/dev/null </dev/null); bk \"$1\" \"$2\" \"${old:-null}\"; "
-    "if device_config put \"$1\" \"$2\" \"$3\" >/dev/null 2>&1 </dev/null; then echo \"OK  $1/$2\"; else echo \"GAGAL $1/$2\"; fi; }\n"
+    "if device_config put \"$1\" \"$2\" \"$3\" >/dev/null 2>&1 </dev/null; then echo \"OK  $1/$2\"; else echo \"GAGAL $1/$2\"; fail=1; fi; }\n"
     "sput() { case \"$1\" in global) n=@settings;; *) n=@$1;; esac; "
     "old=$(settings get \"$1\" \"$2\" 2>/dev/null </dev/null); bk \"$n\" \"$2\" \"${old:-null}\"; "
-    "if settings put \"$1\" \"$2\" \"$3\" >/dev/null 2>&1 </dev/null; then echo \"OK  $1/$2\"; else echo \"GAGAL $1/$2\"; fi; }\n"
+    "if settings put \"$1\" \"$2\" \"$3\" >/dev/null 2>&1 </dev/null; then echo \"OK  $1/$2\"; else echo \"GAGAL $1/$2\"; fail=1; fi; }\n"
     "sdel() { case \"$1\" in global) n=@settings;; *) n=@$1;; esac; "
     "old=$(settings get \"$1\" \"$2\" 2>/dev/null </dev/null); [ \"${old:-null}\" = null ] && return 0; bk \"$n\" \"$2\" \"$old\"; "
-    "if settings delete \"$1\" \"$2\" >/dev/null 2>&1 </dev/null; then echo \"DEL $1/$2\"; else echo \"GAGAL $1/$2\"; fi; }\n";
+    "if settings delete \"$1\" \"$2\" >/dev/null 2>&1 </dev/null; then echo \"DEL $1/$2\"; else echo \"GAGAL $1/$2\"; fail=1; fi; }\n";
 
 static const char RV[] =
     "rv() {\n"
@@ -396,7 +397,7 @@ int tc_validate(const TcConfig *c, char *err, size_t ecap) {
     m = eff_mask(c);
     if ((m & (TC_M_OVERLAY | TC_M_FPS)) && (c->fps < 30 || c->fps > 240)) { seterr(err, ecap, "FPS harus 30-240"); return -1; }
     if ((m & TC_M_OVERLAY) && !(c->scale >= 0.30 && c->scale <= 1.00)) { seterr(err, ecap, "Skala harus 0.30-1.00"); return -1; }
-    if (m & (TC_M_OVERLAY | TC_M_RENDERER)) {
+    if (m & (TC_M_OVERLAY | TC_M_FPS | TC_M_RENDERER)) {
         const char *s = c->games ? c->games : "";
         char tok[256];
         int count = 0;
@@ -488,7 +489,7 @@ static void emit_flat(Buf *b, const Tweak *t, size_t n) {
 
 static void mod_begin(Buf *b, const Module *m, int sync) {
     bf(b, "\necho \"== %s ==\"\nBK=" BK_DIR "tweak_tuner.%s.bak\n[ -f \"$BK\" ] || : > \"$BK\"\n", m->label, m->name);
-    if (sync) bf(b, "device_config set_sync_disabled_for_tests persistent\n");
+    if (sync) bf(b, "device_config set_sync_disabled_for_tests persistent >/dev/null 2>&1 || { echo \"GAGAL sync\"; fail=1; }\n");
 }
 
 static void emit_overlay(Buf *b, const TcConfig *c) {
@@ -497,27 +498,40 @@ static void emit_overlay(Buf *b, const TcConfig *c) {
     int fps_bat = c->fps < 60 ? c->fps : 60, any = 0;
     for (s = c->games ? c->games : ""; (s = next_pkg(s, tok, sizeof tok)) != NULL;) any = 1;
     if (!any) { bf(b, "echo \"(tidak ada game dipilih)\"\n"); return; }
-    bf(b, "device_config set_sync_disabled_for_tests persistent\n");
+    bf(b, "device_config set_sync_disabled_for_tests persistent >/dev/null 2>&1 || { echo \"GAGAL sync\"; fail=1; }\n");
     for (s = c->games ? c->games : ""; (s = next_pkg(s, tok, sizeof tok)) != NULL;)
         bf(b, "dput 'game_overlay' '%s' 'mode=2,downscaleFactor=%.2f,fps=%d:mode=3,downscaleFactor=%.2f,fps=%d'\n",
            tok, c->scale, c->fps, c->scale, fps_bat);
     bf(b, "sleep 1\n");
     for (s = c->games; (s = next_pkg(s, tok, sizeof tok)) != NULL;)
-        bf(b, "bk @game '%s' set\ncmd game set --mode performance --fps %d '%s' </dev/null >/dev/null 2>&1 && echo \"MODE perf %s\"\n",
-           tok, c->fps, tok, tok);
+        bf(b, "bk @game '%s' set\n"
+               "if cmd game set --mode performance --fps %d '%s' </dev/null >/dev/null 2>&1; then echo \"MODE perf %s\"; "
+               "else echo \"GAGAL game %s\"; fail=1; fi\n",
+           tok, c->fps, tok, tok, tok);
 }
 
+/* Kunci FPS per game terpilih: mode performa + batas FPS lewat cmd game. */
 static void emit_fps(Buf *b, const TcConfig *c) {
-    bf(b, "dput 'surfaceflinger' 'game_default_frame_rate_override' '%d'\n", c->fps);
-    bf(b, "dput 'surfaceflinger' 'refresh_rate' '%d'\n", c->fps);
-    bf(b, "sput system 'peak_refresh_rate' '%d.0'\n", c->fps);
-    bf(b, "sput system 'min_refresh_rate' '%d.0'\n", c->fps);
+    char tok[256];
+    const char *s;
+    int any = 0;
+    for (s = c->games ? c->games : ""; (s = next_pkg(s, tok, sizeof tok)) != NULL;) any = 1;
+    if (!any) { bf(b, "echo \"(tidak ada game dipilih)\"\n"); return; }
+    for (s = c->games; (s = next_pkg(s, tok, sizeof tok)) != NULL;)
+        bf(b, "bk @game '%s' reset\n"
+               "if cmd game set --mode performance --fps %d '%s' </dev/null >/dev/null 2>&1; then echo \"FPS %d %s\"; "
+               "else echo \"GAGAL fps %s\"; fail=1; fi\n",
+           tok, c->fps, tok, c->fps, tok, tok);
 }
 
 static void emit_wm(Buf *b, const TcConfig *c) {
     if (!c->wm_w && !c->density) { bf(b, "echo \"(ukuran/DPI tidak diisi)\"\n"); return; }
-    if (c->wm_w) bf(b, "bk @wm size reset\nwm size %dx%d </dev/null\n", c->wm_w, c->wm_h);
-    if (c->density) bf(b, "bk @wm density reset\nwm density %d </dev/null\n", c->density);
+    if (c->wm_w)
+        bf(b, "bk @wm size reset\nif wm size %dx%d </dev/null >/dev/null 2>&1; then echo \"OK  wm size\"; "
+               "else echo \"GAGAL wm size\"; fail=1; fi\n", c->wm_w, c->wm_h);
+    if (c->density)
+        bf(b, "bk @wm density reset\nif wm density %d </dev/null >/dev/null 2>&1; then echo \"OK  wm density\"; "
+               "else echo \"GAGAL wm density\"; fail=1; fi\n", c->density);
 }
 
 static void emit_renderer(Buf *b, const TcConfig *c) {
@@ -583,11 +597,13 @@ int tc_build_apply(const TcConfig *c, char *out, size_t cap, char *err, size_t e
         case TC_M_RENDERER: mod_begin(&b, &MODS[i], 0); emit_renderer(&b, c); break;
         }
     }
-    if (!c->modules)        /* penanda profil aktif hanya saat preset penuh diterapkan */
-        bf(&b, "\necho %s > " BK_PROFILE "\n", c->profile == TC_PROFILE_DAILY ? "daily" : "gaming");
-    if (!c->modules)       /* profil penuh = profil aktif; per-modul tidak mengubah penanda */
-        bf(&b, "echo %s > " BK_DIR "tweak_tuner.profile\n", c->profile == TC_PROFILE_GAMING ? "gaming" : "daily");
-    bf(&b, "\necho \"Selesai. Jangan Reboot.\n@mnrdnn\"\n");
+    if (!c->modules)        /* profil penuh: penanda hanya ditulis jika semua perintah berhasil */
+        bf(&b, "\nif [ \"$fail\" = 0 ]; then echo %s > " BK_PROFILE "; echo \"Selesai. Jangan Reboot.\n@mnrdnn\"; "
+               "else echo \"GAGAL: sebagian tweak gagal. Semua dikembalikan.\"; exit 1; fi\n",
+           c->profile == TC_PROFILE_DAILY ? "daily" : "gaming");
+    else
+        bf(&b, "\nif [ \"$fail\" = 0 ]; then echo \"Selesai. Jangan Reboot.\n@mnrdnn\"; "
+               "else echo \"GAGAL: sebagian tweak gagal.\"; exit 1; fi\n");
     if (b.over) { seterr(err, ecap, "Output melebihi buffer"); return -1; }
     return 0;
 }
