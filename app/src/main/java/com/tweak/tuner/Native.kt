@@ -17,6 +17,10 @@ object Native {
     const val M_WM = 16
     const val M_RENDERER = 32
     const val M_ANIM = 64
+    const val M_PERF = 128
+    const val M_GOS = 256
+    const val M_REFRESH = 512
+    const val M_SAMSUNG = 1024
 
     // Renderer, harus sama dengan TC_R_*
     const val R_DEFAULT = 0

@@ -17,7 +17,11 @@ enum {
     TC_M_WM       = 16,  /* wm size + wm density                       */
     TC_M_RENDERER = 32,  /* renderer per game (ANGLE / native / driver)*/
     TC_M_ANIM     = 64,  /* animasi / UI: skala animasi + always-finish */
-    TC_M_ALL      = 127
+    TC_M_PERF     = 128, /* performa tetap (fixed performance mode) */
+    TC_M_GOS      = 256, /* GOS disable (Samsung) */
+    TC_M_REFRESH  = 512, /* kunci refresh rate global */
+    TC_M_SAMSUNG  = 1024, /* One UI performa: enhanced CPU + game no interruption */
+    TC_M_ALL      = 2047
 };
 
 /* Renderer per game */

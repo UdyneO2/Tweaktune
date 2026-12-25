@@ -889,7 +889,8 @@ class MainActivity : Activity() {
     private val MODULES = listOf(
         Native.M_TWEAK to "tweak", Native.M_OVERLAY to "overlay", Native.M_FPS to "fps",
         Native.M_DISPLAY to "display", Native.M_WM to "wm", Native.M_RENDERER to "renderer",
-        Native.M_ANIM to "anim"
+        Native.M_ANIM to "anim", Native.M_PERF to "perf", Native.M_GOS to "gos",
+        Native.M_REFRESH to "refresh", Native.M_SAMSUNG to "samsung"
     )
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()

@@ -1,3 +1,8 @@
+## v2.2
+- Modul baru: Performa tetap (fixed performance mode), GOS (Samsung), Refresh rate global, One UI performa (Samsung), blur off di Animasi/UI.
+- Perbaikan perintah game mode: `cmd game set --mode 2` (sebelumnya `--mode performance`).
+- Modul Animasi/UI ditambah `window_blur_enabled=0`.
+
 ## v2.0
 - Pembaruan dalam aplikasi lewat GitHub Release: cek rilis terbaru saat aplikasi dibuka, notifikasi bila ada versi baru, unduh APK, lalu pasang dari notifikasi. Tombol Cek pembaruan ada di halaman Tentang.
 - FAB dipindah ke tengah bawah. Menu kecepatan kini punya item Ukuran layar & DPI; kartu lama di daftar dihapus.
