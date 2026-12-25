@@ -76,6 +76,9 @@ class MainActivity : Activity() {
     private lateinit var tvCount: TextView
     private var profile = Native.STANDARD            // profil aktif (dibaca dari perangkat saat dibuka)
     private var activeMods: List<String> = emptyList()
+    // Info layar aktif (fisik = panel asli, active = nilai wm saat ini)
+    private var physW = 0; private var physH = 0; private var physDpi = 0
+    private var activeW = 0; private var activeH = 0; private var activeDpi = 0
     private lateinit var pbSel: ProgressBar
     private lateinit var etFps: EditText
     private lateinit var etScale: EditText
@@ -234,6 +237,11 @@ class MainActivity : Activity() {
         etScale = header.findViewById(R.id.etScale)
         etSize = header.findViewById(R.id.etSize)
         etDpi = header.findViewById(R.id.etDpi)
+        // Ukuran/DPI diubah lewat daftar pilihan, bukan ketik manual
+        etSize.isFocusable = false; etSize.isClickable = true; etSize.keyListener = null
+        etDpi.isFocusable = false; etDpi.isClickable = true; etDpi.keyListener = null
+        etSize.setOnClickListener { showSizeDialog() }
+        etDpi.setOnClickListener { showDpiDialog() }
         header.findViewById<View>(R.id.cardProfile).setOnClickListener { showProfileDialog() }
         // Aksi cepat: FAB + panel speed dial (fungsi sama seperti kartu lama)
         navBar = findViewById(R.id.navBar)
@@ -295,6 +303,7 @@ class MainActivity : Activity() {
         }
 
         loadPrefs()
+        fillWmFromDisplay()
 
         footer.findViewById<Button>(R.id.btnAll).setOnClickListener { selected.addAll(items.map { it.pkg }); applyChecks() }
         footer.findViewById<Button>(R.id.btnNone).setOnClickListener { selected.clear(); applyChecks() }
@@ -603,7 +612,7 @@ class MainActivity : Activity() {
         val u = try { svc?.exec("#nolog\nid -u")?.trim() } catch (e: Exception) { null }
         who = when (u) { "0" -> "root"; "2000" -> "shell"; else -> "" }
         DebugLog.d("akses: ${who.ifEmpty { "?" }} (mode $mode)")
-        runOnUiThread { refreshState(); checkStatus(); if (!rdDetected) detectRenderers(true) }
+        runOnUiThread { refreshState(); checkStatus(); if (!rdDetected) detectRenderers(true); loadWmInfo() }
     }.start()
 
     private fun useFallback(why: String) {
@@ -838,6 +847,7 @@ class MainActivity : Activity() {
                                 }
                             }
                             checkStatus()
+                            loadWmInfo()
                             return@Thread
                         }
                     }
@@ -867,13 +877,16 @@ class MainActivity : Activity() {
     private fun buildApply(modules: Int = 0, profile: Int = currentProfile()): String? {
         val fps = etFps.text.toString().trim().toIntOrNull() ?: 0
         val scale = etScale.text.toString().trim().replace(',', '.').toDoubleOrNull() ?: 0.0
-        val dpi = etDpi.text.toString().trim().toIntOrNull() ?: 0
+        // Hanya kirim nilai yang berbeda dari layar aktif, supaya wm tidak diubah sia-sia
+        val selDpi = etDpi.text.toString().trim().toIntOrNull() ?: 0
+        val dpi = if (selDpi > 0 && selDpi != activeDpi) selDpi else 0
         var w = 0; var h = 0
         val size = etSize.text.toString().trim()
         if (size.isNotEmpty()) {
             val m = Regex("""^(\d{3,4})[xX](\d{3,4})$""").matchEntire(size)
                 ?: run { toast("Format ukuran: 1080x2400"); return null }
-            w = m.groupValues[1].toInt(); h = m.groupValues[2].toInt()
+            val sw = m.groupValues[1].toInt(); val sh = m.groupValues[2].toInt()
+            if (activeW > 0 && (sw != activeW || sh != activeH)) { w = sw; h = sh }
         }
         return try {
             Native.buildApply(profile, modules, fps, scale, false, w, h, dpi, selected.joinToString(","), rendererArg())
@@ -903,7 +916,97 @@ class MainActivity : Activity() {
     }
 
     /** Apakah ukuran atau DPI diisi (dipakai untuk konfirmasi wm). */
-    private fun wmInput() = etSize.text.isNotBlank() || etDpi.text.isNotBlank()
+    private fun wmInput(): Boolean {
+        val curSize = etSize.text.toString().trim()
+        val curDpi = etDpi.text.toString().trim().toIntOrNull() ?: 0
+        val sizeChanged = curSize.isNotEmpty() && (activeW == 0 || curSize != "${activeW}x${activeH}")
+        val dpiChanged = curDpi > 0 && (activeDpi == 0 || curDpi != activeDpi)
+        return sizeChanged || dpiChanged
+    }
+
+    private fun fillWmFromDisplay() {
+        val dm = resources.displayMetrics
+        if (activeW == 0) { activeW = dm.widthPixels; activeH = dm.heightPixels }
+        if (activeDpi == 0) activeDpi = dm.densityDpi
+        if (physW == 0) { physW = activeW; physH = activeH }
+        if (physDpi == 0) physDpi = activeDpi
+        if (etSize.text.isBlank()) etSize.setText("${activeW}x${activeH}")
+        if (etDpi.text.isBlank()) etDpi.setText(activeDpi.toString())
+    }
+
+    private fun parseWmSize(s: String): Pair<Int, Int>? {
+        val m = Regex("""^(\d+)x(\d+)$""").matchEntire(s.trim())
+        return m?.let { it.groupValues[1].toInt() to it.groupValues[2].toInt() }
+    }
+
+    private fun loadWmInfo() {
+        val s = svc ?: return
+        Thread {
+            val out = try { s.exec("#nolog\nwm size\nwm density") } catch (e: Exception) { "" }
+            var pW = 0; var pH = 0; var aW = 0; var aH = 0; var pD = 0; var aD = 0
+            for (line in out.lines()) {
+                val t = line.trim()
+                when {
+                    t.startsWith("Physical size:") -> parseWmSize(t.substringAfter(':'))?.let { (w, h) -> pW = w; pH = h }
+                    t.startsWith("Override size:") -> parseWmSize(t.substringAfter(':'))?.let { (w, h) -> aW = w; aH = h }
+                    t.startsWith("Physical density:") -> t.substringAfter(':').trim().toIntOrNull()?.let { pD = it }
+                    t.startsWith("Override density:") -> t.substringAfter(':').trim().toIntOrNull()?.let { aD = it }
+                }
+            }
+            if (pW == 0) { pW = aW; pH = aH }
+            if (aW == 0) { aW = pW; aH = pH }
+            if (pD == 0) { pD = aD }
+            if (aD == 0) { aD = pD }
+            runOnUiThread {
+                physW = pW; physH = pH; physDpi = pD
+                activeW = aW; activeH = aH; activeDpi = aD
+                if (etSize.text.isBlank()) etSize.setText("${activeW}x${activeH}")
+                if (etDpi.text.isBlank()) etDpi.setText(activeDpi.toString())
+            }
+        }.start()
+    }
+
+    private fun showSizeDialog() {
+        if (physW == 0 || physH == 0) { loadWmInfo(); toast("Memuat info layar…"); return }
+        val shortSide = minOf(physW, physH)
+        val longSide = maxOf(physW, physH)
+        val portrait = physH >= physW
+        val standards = listOf("WQHD" to 1440, "FHD" to 1080, "HD" to 720, "SD" to 480)
+        val opts = mutableListOf<String>()
+        val vals = mutableListOf<Pair<Int, Int>>()
+        opts += "Asli · ${physW}x${physH}"; vals += physW to physH
+        for ((name, ts) in standards) {
+            if (ts >= shortSide) continue
+            val ls = (longSide * ts / shortSide).let { if (it % 2 == 1) it + 1 else it }
+            val (w, h) = if (portrait) ts to ls else ls to ts
+            opts += "$name · ${w}x${h}"; vals += w to h
+        }
+        val cur = etSize.text.toString().trim()
+        val idx = vals.indexOfFirst { "${it.first}x${it.second}" == cur }.let { if (it < 0) 0 else it }
+        AlertDialog.Builder(this).setTitle("Pilih ukuran layar")
+            .setSingleChoiceItems(opts.toTypedArray(), idx) { d, i ->
+                val (w, h) = vals[i]
+                etSize.setText("${w}x${h}")
+                val newDpi = (physDpi * vals[i].first / shortSide).coerceIn(120, 800)
+                etDpi.setText(newDpi.toString())
+                d.dismiss()
+            }
+            .setNegativeButton("Batal", null).show()
+    }
+
+    private fun showDpiDialog() {
+        if (physDpi == 0) { loadWmInfo(); toast("Memuat info layar…"); return }
+        val pcts = listOf(100, 90, 80, 75, 67, 50)
+        val opts = pcts.map { pct -> "${(physDpi * pct / 100).coerceIn(120, 800)} dpi (${pct}%)" }
+        val vals = pcts.map { (physDpi * it / 100).coerceIn(120, 800) }
+        val cur = etDpi.text.toString().trim().toIntOrNull() ?: physDpi
+        val idx = vals.indexOf(cur).let { if (it < 0) 0 else it }
+        AlertDialog.Builder(this).setTitle("Pilih DPI")
+            .setSingleChoiceItems(opts.toTypedArray(), idx) { d, i ->
+                etDpi.setText(vals[i].toString()); d.dismiss()
+            }
+            .setNegativeButton("Batal", null).show()
+    }
 
     /** Konfirmasi ukuran/DPI baru. Tanpa konfirmasi, wm dikembalikan otomatis setelah 15 detik. */
     private fun wmConfirm() {
@@ -977,7 +1080,7 @@ class MainActivity : Activity() {
             Thread {
                 val out = try { s.exec(script) } catch (e: Exception) { "ERR: ${e.message}" }
                 DebugLog.d("reset semua selesai: ${out.length} karakter")
-                runOnUiThread { log(out.ifBlank { "(tanpa output)" }); checkStatus() }
+                runOnUiThread { log(out.ifBlank { "(tanpa output)" }); checkStatus(); loadWmInfo() }
             }.start()
         }
     }
