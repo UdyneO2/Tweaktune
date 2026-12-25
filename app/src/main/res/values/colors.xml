@@ -11,4 +11,10 @@
     <color name="t_ok">#C6F135</color>
     <color name="t_on_ok">#0B0B0C</color>
     <color name="t_accent_text">#4A6100</color>
+    <color name="fab_peach">#FFC2B4</color>
+    <color name="fab_icon">#2D1814</color>
+    <color name="fab_panel">#362420</color>
+    <color name="fab_btn">#8C3523</color>
+    <color name="fab_on_brown">#FFF1EC</color>
+    <color name="fab_scrim">#99000000</color>
 </resources>

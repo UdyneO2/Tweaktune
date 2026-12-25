@@ -1,7 +1,11 @@
 package com.tweak.tuner
 
 import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
+import android.view.animation.AccelerateInterpolator
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
@@ -87,6 +91,19 @@ class MainActivity : Activity() {
     private lateinit var tvHomeBenchRam: TextView
     private lateinit var tvHomeBenchNote: TextView
     private lateinit var btnHomeBench: Button
+    private lateinit var fabRoot: View
+    private lateinit var fabPanel: View
+    private lateinit var fabScrim: View
+    private lateinit var fabPulse: View
+    private lateinit var fabIcon: View
+    private lateinit var fabApplyGames: View
+    private lateinit var fabQuickFps: View
+    private lateinit var fabQuickOverlay: View
+    private lateinit var fabQuickTweak: View
+    private lateinit var fabQuickDisplay: View
+    private lateinit var fabResetAll: View
+    private var fabOpen = false
+    private var fabPulseAnim: ObjectAnimator? = null
     private var llRend: LinearLayout? = null
     private lateinit var swAll: Switch
     private lateinit var adapter: GameAdapter
@@ -215,12 +232,26 @@ class MainActivity : Activity() {
         etSize = header.findViewById(R.id.etSize)
         etDpi = header.findViewById(R.id.etDpi)
         header.findViewById<View>(R.id.cardProfile).setOnClickListener { showProfileDialog() }
-        header.findViewById<Button>(R.id.btnResetAll).setOnClickListener { resetAll() }
-        header.findViewById<Button>(R.id.btnQuickApplyGames).setOnClickListener { applyGames() }
-        header.findViewById<Button>(R.id.btnQuickFps).setOnClickListener { applyForGames(Native.M_FPS) }
-        header.findViewById<Button>(R.id.btnQuickOverlay).setOnClickListener { applyForGames(Native.M_OVERLAY) }
-        header.findViewById<Button>(R.id.btnQuickTweak).setOnClickListener { applyModule(Native.M_TWEAK) }
-        header.findViewById<Button>(R.id.btnQuickDisplay).setOnClickListener { applyModule(Native.M_DISPLAY) }
+        // Aksi cepat: FAB + panel speed dial (fungsi sama seperti kartu lama)
+        fabRoot = findViewById(R.id.fabRoot)
+        fabPanel = findViewById(R.id.fabPanel)
+        fabScrim = findViewById(R.id.fabScrim)
+        fabPulse = findViewById(R.id.fabPulse)
+        fabIcon = findViewById(R.id.fabIcon)
+        fabApplyGames = findViewById(R.id.fabApplyGames)
+        fabQuickFps = findViewById(R.id.fabQuickFps)
+        fabQuickOverlay = findViewById(R.id.fabQuickOverlay)
+        fabQuickTweak = findViewById(R.id.fabQuickTweak)
+        fabQuickDisplay = findViewById(R.id.fabQuickDisplay)
+        fabResetAll = findViewById(R.id.fabResetAll)
+        fabRoot.setOnClickListener { toggleFab() }
+        fabScrim.setOnClickListener { closeFab() }
+        fabApplyGames.setOnClickListener { fabAction { applyGames() } }
+        fabQuickFps.setOnClickListener { fabAction { applyForGames(Native.M_FPS) } }
+        fabQuickOverlay.setOnClickListener { fabAction { applyForGames(Native.M_OVERLAY) } }
+        fabQuickTweak.setOnClickListener { fabAction { applyModule(Native.M_TWEAK) } }
+        fabQuickDisplay.setOnClickListener { fabAction { applyModule(Native.M_DISPLAY) } }
+        fabResetAll.setOnClickListener { fabAction { resetAll() } }
         llModules = header.findViewById(R.id.llModules)
         swAll = header.findViewById(R.id.swAll)
         tvHomeBenchCpu = header.findViewById(R.id.tvHomeBenchCpu)
@@ -931,6 +962,97 @@ class MainActivity : Activity() {
             setTextColor(getColor(R.color.t_on_variant))
         })
         return card
+    }
+
+    // ───── Aksi cepat: FAB + panel speed dial ─────
+    private fun toggleFab() {
+        if (fabOpen) closeFab() else openFab()
+    }
+
+    private fun openFab() {
+        if (fabOpen) return
+        fabOpen = true
+        fabScrim.animate().cancel()
+        fabScrim.alpha = 0f
+        fabScrim.visibility = View.VISIBLE
+        fabScrim.animate().alpha(1f).setDuration(200).start()
+
+        fabPanel.visibility = View.VISIBLE
+        fabPanel.animate().cancel()
+        fabPanel.alpha = 0f
+        fabPanel.scaleX = 0.86f
+        fabPanel.scaleY = 0.86f
+        fabPanel.translationY = dp(36).toFloat()
+        fabPanel.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+            .setDuration(260).setInterpolator(OvershootInterpolator(1.4f)).start()
+
+        // Tombol muncul bergantian (staggered)
+        val btns = listOf(fabApplyGames, fabQuickFps, fabQuickOverlay,
+            fabQuickTweak, fabQuickDisplay, fabResetAll)
+        btns.forEachIndexed { i, v ->
+            v.animate().cancel()
+            v.alpha = 0f
+            v.translationY = dp(12).toFloat()
+            v.animate().alpha(1f).translationY(0f)
+                .setStartDelay(40L * i).setDuration(220)
+                .setInterpolator(DecelerateInterpolator()).start()
+        }
+
+        // Ikon + berputar 45° menjadi ×
+        fabIcon.animate().cancel()
+        fabIcon.animate().rotation(45f).setDuration(320)
+            .setInterpolator(OvershootInterpolator(2.2f)).start()
+        startFabPulse()
+    }
+
+    private fun closeFab() {
+        if (!fabOpen) return
+        fabOpen = false
+        stopFabPulse()
+        fabScrim.animate().cancel()
+        fabScrim.animate().alpha(0f).setDuration(180).withEndAction {
+            if (!fabOpen) fabScrim.visibility = View.GONE
+        }.start()
+        fabPanel.animate().cancel()
+        fabPanel.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).translationY(dp(24).toFloat())
+            .setDuration(160).setInterpolator(AccelerateInterpolator()).withEndAction {
+                if (!fabOpen) fabPanel.visibility = View.GONE
+            }.start()
+        fabIcon.animate().cancel()
+        fabIcon.animate().rotation(0f).setDuration(260)
+            .setInterpolator(OvershootInterpolator(1.6f)).start()
+    }
+
+    /** Tutup panel dulu, lalu jalankan aksi yang sama seperti sebelumnya. */
+    private fun fabAction(click: () -> Unit) {
+        closeFab()
+        click()
+    }
+
+    private fun startFabPulse() {
+        stopFabPulse()
+        fabPulse.scaleX = 1f
+        fabPulse.scaleY = 1f
+        fabPulse.alpha = 0.5f
+        fabPulseAnim = ObjectAnimator.ofPropertyValuesHolder(fabPulse,
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.7f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.7f),
+            PropertyValuesHolder.ofFloat(View.ALPHA, 0.5f, 0f)).apply {
+            duration = 1100
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = DecelerateInterpolator()
+            start()
+        }
+    }
+
+    private fun stopFabPulse() {
+        fabPulseAnim?.cancel()
+        fabPulseAnim = null
+        if (::fabPulse.isInitialized) {
+            fabPulse.alpha = 0f
+            fabPulse.scaleX = 1f
+            fabPulse.scaleY = 1f
+        }
     }
 
     // ───── Benchmark CPU / GPU / RAM di menu utama ─────

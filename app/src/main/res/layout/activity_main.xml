@@ -145,6 +145,9 @@
         </LinearLayout>
     </LinearLayout>
 
+    <!-- FAB + panel Aksi cepat, di atas bottom bar -->
+    <include layout="@layout/fab_actions"/>
+
     <!-- Panel log: muncul saat perintah berjalan -->
     <LinearLayout
         android:id="@+id/logPanel"
