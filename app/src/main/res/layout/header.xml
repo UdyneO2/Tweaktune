@@ -366,6 +366,69 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"/>
 
+    <!-- Uji performa (benchmark) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_card"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            style="@style/TweakSection"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Uji performa"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Ukur CPU, GPU, dan RAM, lalu bandingkan dengan cek terakhir."
+            android:textColor="@color/t_on_variant"
+            android:textSize="13sp"/>
+
+        <TextView
+            android:id="@+id/tvHomeBenchCpu"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:textColor="@color/t_on_surface"
+            android:textSize="14sp"/>
+
+        <TextView
+            android:id="@+id/tvHomeBenchGpu"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/t_on_surface"
+            android:textSize="14sp"/>
+
+        <TextView
+            android:id="@+id/tvHomeBenchRam"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/t_on_surface"
+            android:textSize="14sp"/>
+
+        <TextView
+            android:id="@+id/tvHomeBenchNote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="@color/t_on_variant"
+            android:textSize="12sp"/>
+
+        <Button
+            android:id="@+id/btnHomeBench"
+            style="@style/Tweak.Button.Filled"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Uji sekarang"/>
+    </LinearLayout>
+
     <!-- Game: kepala = bagian atas satu card bersama daftar (isi di ListView, kaki di footer_game.xml) -->
     <LinearLayout
         android:layout_width="match_parent"

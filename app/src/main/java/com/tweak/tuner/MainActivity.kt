@@ -82,6 +82,11 @@ class MainActivity : Activity() {
     private lateinit var etSize: EditText
     private lateinit var etDpi: EditText
     private lateinit var llModules: LinearLayout
+    private lateinit var tvHomeBenchCpu: TextView
+    private lateinit var tvHomeBenchGpu: TextView
+    private lateinit var tvHomeBenchRam: TextView
+    private lateinit var tvHomeBenchNote: TextView
+    private lateinit var btnHomeBench: Button
     private var llRend: LinearLayout? = null
     private lateinit var swAll: Switch
     private lateinit var adapter: GameAdapter
@@ -218,6 +223,13 @@ class MainActivity : Activity() {
         header.findViewById<Button>(R.id.btnQuickDisplay).setOnClickListener { applyModule(Native.M_DISPLAY) }
         llModules = header.findViewById(R.id.llModules)
         swAll = header.findViewById(R.id.swAll)
+        tvHomeBenchCpu = header.findViewById(R.id.tvHomeBenchCpu)
+        tvHomeBenchGpu = header.findViewById(R.id.tvHomeBenchGpu)
+        tvHomeBenchRam = header.findViewById(R.id.tvHomeBenchRam)
+        tvHomeBenchNote = header.findViewById(R.id.tvHomeBenchNote)
+        btnHomeBench = header.findViewById(R.id.btnHomeBench)
+        btnHomeBench.setOnClickListener { runHomeBench() }
+        showHomeBench()
 
         // Daftar game bergaya Pengaturan Apps: ikon, nama, paket, kotak centang
         adapter = GameAdapter()
@@ -278,6 +290,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         swFps?.let { syncingFps = true; it.isChecked = OverlayService.running; syncingFps = false }
+        showHomeBench()
         handler.post(watcher)
     }
 
@@ -918,6 +931,45 @@ class MainActivity : Activity() {
             setTextColor(getColor(R.color.t_on_variant))
         })
         return card
+    }
+
+    // ───── Benchmark CPU / GPU / RAM di menu utama ─────
+    private fun showHomeBench() {
+        if (!::tvHomeBenchCpu.isInitialized) return
+        val last = Bench.load(this)
+        if (last == null) {
+            tvHomeBenchCpu.text = "CPU  –"
+            tvHomeBenchGpu.text = "GPU  –"
+            tvHomeBenchRam.text = "RAM  –"
+            tvHomeBenchNote.text = "Belum ada hasil"
+            return
+        }
+        tvHomeBenchCpu.text = "CPU  ${Bench.fmtCpu(last.cpu)}"
+        tvHomeBenchGpu.text = "GPU  ${Bench.fmtGpu(last.gpu)}"
+        tvHomeBenchRam.text = "RAM  ${Bench.fmtRam(last.ram)}"
+        tvHomeBenchNote.text = "Cek terakhir: ${Bench.fmtTime(last.at)}"
+    }
+
+    private fun runHomeBench() {
+        btnHomeBench.isEnabled = false
+        btnHomeBench.text = "Menguji…"
+        tvHomeBenchNote.text = "Sedang menguji CPU, GPU, dan RAM (5–10 detik)…"
+        Thread {
+            val v = try { Bench.run() } catch (e: Throwable) {
+                DebugLog.d("benchmark gagal: ${e.javaClass.simpleName}: ${e.message}")
+                Bench.Values(0, 0, 0)
+            }
+            val cmp = Bench.compareAndSave(this, v)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                btnHomeBench.isEnabled = true
+                btnHomeBench.text = "Uji sekarang"
+                tvHomeBenchCpu.text = "CPU  ${Bench.fmtCpu(v.cpu)}  ${cmp.cpu}"
+                tvHomeBenchGpu.text = "GPU  ${Bench.fmtGpu(v.gpu)}  ${cmp.gpu}"
+                tvHomeBenchRam.text = "RAM  ${Bench.fmtRam(v.ram)}  ${cmp.ram}"
+                tvHomeBenchNote.text = "Cek terakhir: ${Bench.fmtTime(cmp.at)}"
+            }
+        }.start()
     }
 
     /** Terapkan modul yang butuh game terpilih (FPS / overlay). */
