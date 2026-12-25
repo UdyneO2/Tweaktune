@@ -1,25 +1,25 @@
 <resources>
-    <!-- Tema terang: Warm Terracotta di atas kertas krem -->
-    <color name="t_surface">#FAF4F2</color>
+    <!-- Tema terang: Minimalism & Swiss (monokrom, sudut tajam) -->
+    <color name="t_surface">#FFFFFF</color>
     <color name="t_card">#FFFFFF</color>
-    <color name="t_on_surface">#2A1713</color>
-    <color name="t_on_variant">#6B5751</color>
-    <color name="t_outline">#D8C3BC</color>
-    <color name="t_primary">#8C3523</color>
+    <color name="t_on_surface">#000000</color>
+    <color name="t_on_variant">#595959</color>
+    <color name="t_outline">#D9D9D9</color>
+    <color name="t_primary">#000000</color>
     <color name="t_on_primary">#FFFFFF</color>
-    <color name="t_container">#F4E3DC</color>
-    <color name="t_on_container">#3A1E18</color>
-    <color name="t_ok">#2F7A3E</color>
+    <color name="t_container">#F2F2F2</color>
+    <color name="t_on_container">#000000</color>
+    <color name="t_ok">#2E7D32</color>
     <color name="t_on_ok">#FFFFFF</color>
-    <color name="t_accent_text">#8C3523</color>
-    <color name="fab_peach">#8C3523</color>
-    <color name="fab_icon">#FFF7F5</color>
+    <color name="t_accent_text">#000000</color>
+    <color name="fab_peach">#000000</color>
+    <color name="fab_icon">#FFFFFF</color>
     <color name="fab_panel">#FFFFFF</color>
-    <color name="fab_btn">#F0D5CC</color>
-    <color name="fab_on_brown">#5C2418</color>
+    <color name="fab_btn">#E6E6E6</color>
+    <color name="fab_on_brown">#000000</color>
     <color name="fab_scrim">#80000000</color>
-    <color name="bench_up">#2F7A3E</color>
-    <color name="bench_down">#B3261E</color>
-    <color name="bench_neutral">#6B5751</color>
-    <color name="bench_ram">#B4583F</color>
+    <color name="bench_up">#2E7D32</color>
+    <color name="bench_down">#C62828</color>
+    <color name="bench_neutral">#595959</color>
+    <color name="bench_ram">#595959</color>
 </resources>

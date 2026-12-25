@@ -342,7 +342,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:background="@drawable/bg_circle_fab"
-            android:elevation="8dp">
+            android:elevation="0dp">
 
             <ImageView
                 android:id="@+id/fabIcon"

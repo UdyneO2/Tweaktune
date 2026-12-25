@@ -1,25 +1,25 @@
 <resources>
-    <!-- Tema gelap: Warm Terracotta Dark -->
-    <color name="t_surface">#1E1412</color>
-    <color name="t_card">#362420</color>
-    <color name="t_on_surface">#F5ECEA</color>
-    <color name="t_on_variant">#B0A29D</color>
-    <color name="t_outline">#4E3832</color>
-    <color name="t_primary">#FFC2B4</color>
-    <color name="t_on_primary">#2D1814</color>
-    <color name="t_container">#4A322C</color>
-    <color name="t_on_container">#F5ECEA</color>
-    <color name="t_ok">#9BD88A</color>
-    <color name="t_on_ok">#1E1412</color>
-    <color name="t_accent_text">#FFC2B4</color>
-    <color name="fab_peach">#FFC2B4</color>
-    <color name="fab_icon">#2D1814</color>
-    <color name="fab_panel">#362420</color>
-    <color name="fab_btn">#8C3523</color>
-    <color name="fab_on_brown">#F5ECEA</color>
+    <!-- Tema gelap: Minimalism & Swiss (monokrom) -->
+    <color name="t_surface">#121212</color>
+    <color name="t_card">#1E1E1E</color>
+    <color name="t_on_surface">#FFFFFF</color>
+    <color name="t_on_variant">#A6A6A6</color>
+    <color name="t_outline">#333333</color>
+    <color name="t_primary">#FFFFFF</color>
+    <color name="t_on_primary">#000000</color>
+    <color name="t_container">#2A2A2A</color>
+    <color name="t_on_container">#FFFFFF</color>
+    <color name="t_ok">#81C784</color>
+    <color name="t_on_ok">#000000</color>
+    <color name="t_accent_text">#FFFFFF</color>
+    <color name="fab_peach">#FFFFFF</color>
+    <color name="fab_icon">#000000</color>
+    <color name="fab_panel">#1E1E1E</color>
+    <color name="fab_btn">#2A2A2A</color>
+    <color name="fab_on_brown">#FFFFFF</color>
     <color name="fab_scrim">#B3000000</color>
-    <color name="bench_up">#9BD88A</color>
-    <color name="bench_down">#E28C7C</color>
-    <color name="bench_neutral">#B0A29D</color>
-    <color name="bench_ram">#C96A52</color>
+    <color name="bench_up">#81C784</color>
+    <color name="bench_down">#EF9A9A</color>
+    <color name="bench_neutral">#A6A6A6</color>
+    <color name="bench_ram">#A6A6A6</color>
 </resources>
