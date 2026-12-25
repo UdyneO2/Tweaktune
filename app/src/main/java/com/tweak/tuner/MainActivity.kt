@@ -331,7 +331,12 @@ class MainActivity : Activity() {
         btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
         btnCheckUpdate.setOnClickListener { checkForUpdate(true) }
         setupPages()
-        UpdateManager.check(this, false, null)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 8)
+        } else {
+            UpdateManager.check(this, false, null)
+        }
         handleUpdateIntent(intent)
 
         Shizuku.addBinderReceivedListenerSticky(binderListener)
@@ -357,6 +362,11 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleUpdateIntent(intent)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 8) UpdateManager.check(this, false, null)
     }
 
     override fun onPause() {

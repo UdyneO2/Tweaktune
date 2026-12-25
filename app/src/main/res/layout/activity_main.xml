@@ -145,9 +145,6 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- FAB + panel Aksi cepat, di atas bottom bar -->
-    <include layout="@layout/fab_actions"/>
-
     <!-- Panel log: muncul saat perintah berjalan -->
     <LinearLayout
         android:id="@+id/logPanel"
@@ -156,7 +153,7 @@
         android:layout_gravity="bottom"
         android:layout_marginStart="12dp"
         android:layout_marginEnd="12dp"
-        android:layout_marginBottom="96dp"
+        android:layout_marginBottom="164dp"
         android:background="@drawable/bg_card"
         android:elevation="8dp"
         android:orientation="vertical"
@@ -210,5 +207,8 @@
                 android:textSize="12sp"/>
         </com.tweak.tuner.MaxHeightScrollView>
     </LinearLayout>
+
+    <!-- FAB + panel Aksi cepat di atas log dan bottom bar -->
+    <include layout="@layout/fab_actions"/>
 
 </FrameLayout>
