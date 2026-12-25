@@ -1,3 +1,7 @@
+## v2.3
+- Ukuran/DPI otomatis dari layar aktif; pilihan daftar HD/FHD/WQHD/SD yang mengikuti rasio panel.
+- Field ukuran & DPI tidak lagi diketik manual.
+
 ## v2.2
 - Modul baru: Performa tetap (fixed performance mode), GOS (Samsung), Refresh rate global, One UI performa (Samsung), blur off di Animasi/UI.
 - Perbaikan perintah game mode: `cmd game set --mode 2` (sebelumnya `--mode performance`).
