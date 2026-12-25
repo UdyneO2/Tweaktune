@@ -24,6 +24,10 @@ static const Module MODS[] = {
     {TC_M_WM,       "wm",       "Ukuran layar & DPI"},
     {TC_M_RENDERER, "renderer", "Renderer per game"},
     {TC_M_ANIM,     "anim",     "Animasi / UI"},
+    {TC_M_PERF,     "perf",     "Performa tetap"},
+    {TC_M_GOS,      "gos",      "GOS (Samsung)"},
+    {TC_M_REFRESH,  "refresh",  "Refresh rate"},
+    {TC_M_SAMSUNG,  "samsung",  "One UI performa"},
 };
 
 static const char *const RD_NAME[TC_R_COUNT] = {"default", "native", "angle", "gamedriver", "prerelease"};
@@ -88,9 +92,18 @@ static const Tweak M_ANIM[] = {
     {"@settings", "transition_animation_scale", "0.5"},
     {"@settings", "animator_duration_scale", "0.5"},
     {"@settings", "always_finish_activities", "0"},
+    {"@settings", "window_blur_enabled", "0"},
 };
 static const Section ANIM[] = {
     {"Animasi / UI", M_ANIM, N(M_ANIM)},
+};
+
+/* ───────────── GOS (Samsung) ───────────── */
+static const Tweak M_GOS[] = {
+    {"@settings", "game_optimizing_service_disabled", "1"},
+};
+static const Section GOS[] = {
+    {"GOS (Samsung)", M_GOS, N(M_GOS)},
 };
 
 /* ───────────── DAILY (modul tweak) ───────────── */
@@ -153,6 +166,7 @@ static const char RV[] =
     "        if [ \"$old\" = null ]; then settings delete \"$t\" \"$key\" </dev/null >/dev/null 2>&1 || ok=0\n"
     "        else settings put \"$t\" \"$key\" \"$old\" </dev/null >/dev/null 2>&1 || ok=0; fi ;;\n"
     "      @game) cmd game reset \"$key\" </dev/null >/dev/null 2>&1 ;;\n"
+    "      @perf) cmd power set-fixed-performance-mode-enabled false </dev/null >/dev/null 2>&1 ;;\n"
     "      @wm) wm \"$key\" reset </dev/null >/dev/null 2>&1 ;;\n"
     "      *)\n"
     "        if [ \"$old\" = null ]; then device_config delete \"$ns\" \"$key\" </dev/null >/dev/null 2>&1 || ok=0\n"
@@ -307,7 +321,7 @@ static const char STATUS[] =
     "#!/system/bin/sh\n"
     "D=/data/local/tmp\n"
     "any=0\n"
-    "for x in tweak overlay fps display wm renderer anim; do\n"
+    "for x in tweak overlay fps display wm renderer anim perf gos refresh samsung; do\n"
     "  if [ -s \"$D/tweak_tuner.$x.bak\" ]; then echo \"MOD $x=1\"; any=1; else echo \"MOD $x=0\"; fi\n"
     "done\n"
     "[ -s \"$D/tweak_tuner.bak\" ] && any=1\n"
@@ -525,7 +539,7 @@ static void emit_overlay(Buf *b, const TcConfig *c) {
     bf(b, "sleep 1\n");
     for (s = c->games ? c->games : ""; (s = next_pkg(s, tok, sizeof tok)) != NULL;)
         bf(b, "bk @game '%s' set\n"
-               "if cmd game set --mode performance --fps %d '%s' </dev/null >/dev/null 2>&1; then echo \"MODE perf %s\"; "
+               "if cmd game set --mode 2 --fps %d '%s' </dev/null >/dev/null 2>&1; then echo \"MODE perf %s\"; "
                "else echo \"GAGAL game %s\"; fail=1; fi\n",
            tok, c->fps, tok, tok, tok);
 }
@@ -539,7 +553,7 @@ static void emit_fps(Buf *b, const TcConfig *c) {
     if (!any) { bf(b, "echo \"(tidak ada game dipilih)\"\n"); return; }
     for (s = c->games ? c->games : ""; (s = next_pkg(s, tok, sizeof tok)) != NULL;)
         bf(b, "bk @game '%s' reset\n"
-               "if cmd game set --mode performance --fps %d '%s' </dev/null >/dev/null 2>&1; then echo \"FPS %d %s\"; "
+               "if cmd game set --mode 2 --fps %d '%s' </dev/null >/dev/null 2>&1; then echo \"FPS %d %s\"; "
                "else echo \"GAGAL fps %s\"; fail=1; fi\n",
            tok, c->fps, tok, c->fps, tok, tok);
 }
@@ -649,6 +663,21 @@ int tc_build_apply(const TcConfig *c, char *out, size_t cap, char *err, size_t e
         case TC_M_ANIM:     mod_begin(&b, &MODS[i], 0); emit_sections(&b, ANIM, N(ANIM)); break;
         case TC_M_WM:       mod_begin(&b, &MODS[i], 0); emit_wm(&b, c); break;
         case TC_M_RENDERER: mod_begin(&b, &MODS[i], 0); emit_renderer(&b, c); break;
+        case TC_M_PERF:     mod_begin(&b, &MODS[i], 0);
+            bf(&b, "bk @perf fixed true\n");
+            bf(&b, "if cmd power set-fixed-performance-mode-enabled true </dev/null >/dev/null 2>&1; then echo \"OK  perf fixed\"; else echo \"GAGAL perf fixed\"; fail=1; fi\n");
+            break;
+        case TC_M_GOS:      mod_begin(&b, &MODS[i], 0); emit_sections(&b, GOS, N(GOS)); break;
+        case TC_M_REFRESH:  mod_begin(&b, &MODS[i], 0);
+            bf(&b, "sput system 'peak_refresh_rate' '%d'\n", c->fps);
+            bf(&b, "sput system 'min_refresh_rate' '%d'\n", c->fps);
+            break;
+        case TC_M_SAMSUNG:  mod_begin(&b, &MODS[i], 0);
+            bf(&b, "sput global 'sem_enhanced_cpu_responsiveness' '1'\n");
+            bf(&b, "sput system 'game_no_interruption' '1'\n");
+            bf(&b, "sput secure 'game_autobrightness_lock' '1'\n");
+            bf(&b, "sput secure 'game_double_swipe_enable' '1'\n");
+            break;
         }
     }
     if (!c->modules)        /* profil penuh: penanda hanya ditulis jika semua perintah berhasil */
@@ -756,7 +785,7 @@ long long tc_bench_ram(void) {
 
 static const char HELP[] =
     "tweakcore " TC_VERSION " - perintah:\n"
-    "  apply gaming|daily|standard [--modules tweak,overlay,fps,display,wm,renderer,anim]\n"
+    "  apply gaming|daily|standard [--modules tweak,overlay,fps,display,wm,renderer,anim,perf,gos,refresh,samsung]\n"
     "        [--fps N] [--scale X] [--games a.b,c.d] [--renderer a.b=angle,c.d=native]\n"
     "        [--size WxH] [--dpi N] [--angle] [--dry]\n"
     "  revert [modul,modul] [--dry]   kembalikan dari backup (kosong = semua)\n"
