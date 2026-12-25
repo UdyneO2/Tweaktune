@@ -421,6 +421,12 @@ int tc_validate(const TcConfig *c, char *err, size_t ecap) {
         if ((c->wm_w == 0) != (c->wm_h == 0)) { seterr(err, ecap, "Ukuran layar harus lengkap (WxH)"); return -1; }
         if (c->wm_w && (c->wm_w < 320 || c->wm_w > 4400 || c->wm_h < 320 || c->wm_h > 4400)) { seterr(err, ecap, "Ukuran layar 320-4400"); return -1; }
         if (c->density && (c->density < 120 || c->density > 800)) { seterr(err, ecap, "DPI harus 120-800"); return -1; }
+        if (c->wm_w && c->wm_h) {       /* tolak nilai ekstrem yang bisa mengunci layar */
+            int mn = c->wm_w < c->wm_h ? c->wm_w : c->wm_h;
+            int mx = c->wm_w > c->wm_h ? c->wm_w : c->wm_h;
+            if (mx > mn * 3) { seterr(err, ecap, "Rasio ukuran layar terlalu ekstrem"); return -1; }
+            if (c->density && mn * 160 < c->density * 320) { seterr(err, ecap, "Ukuran terlalu kecil untuk DPI itu"); return -1; }
+        }
     }
     return 0;
 }
@@ -532,6 +538,39 @@ static void emit_wm(Buf *b, const TcConfig *c) {
     if (c->density)
         bf(b, "bk @wm density reset\nif wm density %d </dev/null >/dev/null 2>&1; then echo \"OK  wm density\"; "
                "else echo \"GAGAL wm density\"; fail=1; fi\n", c->density);
+    /* wm bisa berhasil tapi membuat layar tidak terpakai. Periksa nilai efektif
+     * terhadap layar fisik dan batas dp minimum, lalu reset segera jika ekstrem. */
+    bf(b,
+       "ws=$(wm size </dev/null 2>/dev/null)\n"
+       "wd=$(wm density </dev/null 2>/dev/null)\n"
+       "pw=$(echo \"$ws\" | sed -n 's/^Physical size: *\\([0-9]*\\)x\\([0-9]*\\).*/\\1/p' | head -n1)\n"
+       "ph=$(echo \"$ws\" | sed -n 's/^Physical size: *\\([0-9]*\\)x\\([0-9]*\\).*/\\2/p' | head -n1)\n"
+       "ow=$(echo \"$ws\" | sed -n 's/^Override size: *\\([0-9]*\\)x\\([0-9]*\\).*/\\1/p' | head -n1)\n"
+       "oh=$(echo \"$ws\" | sed -n 's/^Override size: *\\([0-9]*\\)x\\([0-9]*\\).*/\\2/p' | head -n1)\n"
+       "[ -n \"$ow\" ] && [ -n \"$oh\" ] || { ow=$pw; oh=$ph; }\n"
+       "pd=$(echo \"$wd\" | sed -n 's/^Physical density: *\\([0-9]*\\).*/\\1/p' | head -n1)\n"
+       "od=$(echo \"$wd\" | sed -n 's/^Override density: *\\([0-9]*\\).*/\\1/p' | head -n1)\n"
+       "[ -n \"$od\" ] || od=$pd\n"
+       "bad=\"\"\n"
+       "[ -n \"$ow\" ] && [ -n \"$oh\" ] && [ -n \"$od\" ] || bad=\"nilai layar tidak terbaca\"\n"
+       "if [ -z \"$bad\" ]; then\n"
+       "  mn=$ow; [ \"$oh\" -lt \"$mn\" ] && mn=$oh\n"
+       "  [ $((mn * 160)) -ge $((od * 320)) ] || bad=\"layar terlalu sempit untuk DPI $od\"\n"
+       "  if [ -n \"$pw\" ] && [ -n \"$ph\" ] && [ -n \"$pd\" ]; then\n"
+       "    [ $((ow * 100)) -ge $((pw * 60)) ] && [ $((ow * 100)) -le $((pw * 150)) ] || bad=\"lebar layar terlalu ekstrem\"\n"
+       "    [ $((oh * 100)) -ge $((ph * 60)) ] && [ $((oh * 100)) -le $((ph * 150)) ] || bad=\"tinggi layar terlalu ekstrem\"\n"
+       "    [ $((od * 100)) -ge $((pd * 60)) ] && [ $((od * 100)) -le $((pd * 140)) ] || bad=\"DPI terlalu ekstrem\"\n"
+       "  fi\n"
+       "fi\n"
+       "if [ -n \"$bad\" ]; then echo \"GAGAL wm: $bad. Ukuran/DPI dikembalikan.\"; "
+       "wm size reset </dev/null >/dev/null 2>&1; wm density reset </dev/null >/dev/null 2>&1; fail=1; "
+       "else rm -f /data/local/tmp/tt_wm.keep /data/local/tmp/tt_wm.restored; "
+       "[ -f /data/local/tmp/tt_wm.timer ] && kill \"$(cat /data/local/tmp/tt_wm.timer)\" 2>/dev/null; "
+       "rm -f /data/local/tmp/tt_wm.timer; "
+       "( sleep 15; if [ ! -f /data/local/tmp/tt_wm.keep ] && [ -s /data/local/tmp/tweak_tuner.wm.bak ]; then "
+       "wm size reset </dev/null >/dev/null 2>&1; wm density reset </dev/null >/dev/null 2>&1; "
+       "echo done > /data/local/tmp/tt_wm.restored; fi ) >/dev/null 2>&1 </dev/null & "
+       "echo $! > /data/local/tmp/tt_wm.timer; fi\n");
 }
 
 static void emit_renderer(Buf *b, const TcConfig *c) {

@@ -326,7 +326,7 @@ class MainActivity : Activity() {
         val s = if (revert != null) revert + "\n" + apply else apply
         savePrefs()
         DebugLog.d("aktifkan profil ${profileName(p)}")
-        runLive(s, p != Native.STANDARD)
+        runLive(s, p != Native.STANDARD, p != Native.STANDARD && wmInput())
     }
 
     /** Baca profil aktif dari perangkat (penanda + nilai tweak + backup modul). Dipanggil saat dibuka dan setelah tiap proses. */
@@ -696,7 +696,7 @@ class MainActivity : Activity() {
     }
 
     /** Proses panjang: jalan di latar belakang, log dibaca tiap 0,5 detik dan tampil langsung. */
-    private fun runLive(script: String, rollbackOnFail: Boolean = false) {
+    private fun runLive(script: String, rollbackOnFail: Boolean = false, wmGuard: Boolean = false) {
         if (liveRunning) return toast("Masih ada proses yang berjalan")
         withService { s ->
             liveRunning = true
@@ -739,7 +739,10 @@ class MainActivity : Activity() {
                                 val msg = (text + "\n\nTerapkan gagal (kode $code). Mengembalikan semua modul ke bawaan...\n" + revOut).trim()
                                 runOnUiThread { logLive(msg); logEnd("Dikembalikan") }
                             } else {
-                                runOnUiThread { logEnd(if (code == "0") "Selesai ✔" else "Selesai · kode $code") }
+                                runOnUiThread {
+                                    logEnd(if (code == "0") "Selesai ✔" else "Selesai · kode $code")
+                                    if (code == "0" && wmGuard) wmConfirm()
+                                }
                             }
                             checkStatus()
                             return@Thread
@@ -800,7 +803,63 @@ class MainActivity : Activity() {
     private fun applyModule(mask: Int) {
         val prof = if (profile == Native.STANDARD) Native.GAMING else profile
         if (!gate()) return
-        buildApply(mask, prof)?.let { savePrefs(); runLive(it, true) }
+        val wmGuard = (mask and Native.M_WM) != 0 && wmInput()
+        buildApply(mask, prof)?.let { savePrefs(); runLive(it, true, wmGuard) }
+    }
+
+    /** Apakah ukuran atau DPI diisi (dipakai untuk konfirmasi wm). */
+    private fun wmInput() = etSize.text.isNotBlank() || etDpi.text.isNotBlank()
+
+    /** Konfirmasi ukuran/DPI baru. Tanpa konfirmasi, wm dikembalikan otomatis setelah 15 detik. */
+    private fun wmConfirm() {
+        val msg = TextView(this).apply { setPadding(dp(20), dp(12), dp(20), 0); textSize = 15f }
+        var left = 15
+        fun render(n: Int) {
+            msg.text = "Ukuran/DPI baru sudah diterapkan.\n\nTekan Simpan untuk memakai nilai ini. " +
+                "Tanpa konfirmasi, ukuran dan DPI dikembalikan otomatis dalam $n detik."
+        }
+        render(left)
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("Simpan ukuran layar?")
+            .setView(msg)
+            .setPositiveButton("Simpan", null)
+            .setNegativeButton("Kembalikan sekarang", null)
+            .setCancelable(false)
+            .create()
+        val tick = object : Runnable {
+            override fun run() {
+                left--
+                if (left <= 0) {
+                    dlg.dismiss()
+                    toast("Ukuran/DPI dikembalikan otomatis")
+                    return
+                }
+                render(left)
+                handler.postDelayed(this, 1000)
+            }
+        }
+        dlg.setOnShowListener {
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                handler.removeCallbacks(tick)
+                withService { s ->
+                    Thread {
+                        try { s.exec("touch /data/local/tmp/tt_wm.keep") } catch (e: Exception) {
+                            DebugLog.d("wm keep gagal: ${e.message}")
+                        }
+                    }.start()
+                }
+                dlg.dismiss()
+                toast("Ukuran/DPI disimpan")
+            }
+            dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+                handler.removeCallbacks(tick)
+                dlg.dismiss()
+                resetModule(Native.M_WM)
+            }
+            handler.postDelayed(tick, 1000)
+        }
+        dlg.setOnDismissListener { handler.removeCallbacks(tick) }
+        dlg.show()
     }
 
     /** Terapkan overlay + kunci FPS hanya untuk game yang dipilih di daftar. */
