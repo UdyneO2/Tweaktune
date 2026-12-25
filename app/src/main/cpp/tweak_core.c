@@ -495,10 +495,12 @@ static void emit_overlay(Buf *b, const TcConfig *c) {
     char tok[256];
     const char *s;
     int fps_bat = c->fps < 60 ? c->fps : 60, any = 0;
-    for (s = c->games ? c->games : ""; (s = next_pkg(s, tok, sizeof tok)) != NULL; any = 1)
+    for (s = c->games ? c->games : ""; (s = next_pkg(s, tok, sizeof tok)) != NULL;) any = 1;
+    if (!any) { bf(b, "echo \"(tidak ada game dipilih)\"\n"); return; }
+    bf(b, "device_config set_sync_disabled_for_tests persistent\n");
+    for (s = c->games ? c->games : ""; (s = next_pkg(s, tok, sizeof tok)) != NULL;)
         bf(b, "dput 'game_overlay' '%s' 'mode=2,downscaleFactor=%.2f,fps=%d:mode=3,downscaleFactor=%.2f,fps=%d'\n",
            tok, c->scale, c->fps, c->scale, fps_bat);
-    if (!any) { bf(b, "echo \"(tidak ada game dipilih)\"\n"); return; }
     bf(b, "sleep 1\n");
     for (s = c->games; (s = next_pkg(s, tok, sizeof tok)) != NULL;)
         bf(b, "bk @game '%s' set\ncmd game set --mode performance --fps %d '%s' </dev/null >/dev/null 2>&1 && echo \"MODE perf %s\"\n",
@@ -543,12 +545,13 @@ int tc_build_revert(unsigned modules, char *out, size_t cap) {
     for (i = 0; i < N(MODS); i++)
         if (m & MODS[i].bit) bf(&b, "rv \"" BK_DIR "tweak_tuner.%s.bak\" \"%s\"\n", MODS[i].name, MODS[i].label);
     if (!modules) bf(&b, "rv \"" BK_LEGACY "\" \"Backup lama (v1.5)\" q\nrm -f " BK_PROFILE "\n");
-    bf(&b, "if cat " BK_DIR "tweak_tuner*.bak 2>/dev/null | grep -q '^[^@]'; then echo \"Masih ada tweak aktif dari modul lain\"; "
-           "else device_config set_sync_disabled_for_tests none; fi\n"
-           "%s"
-           "echo \"Selesai. Reboot bila perlu.\n@mnrdnn\"\n",
-       modules ? "ls " BK_DIR "tweak_tuner*.bak >/dev/null 2>&1 || rm -f " BK_DIR "tweak_tuner.profile\n"
-               : "rm -f " BK_DIR "tweak_tuner.profile\n");     /* reset semua = kembali ke Standar */
+    if (modules)     /* reset sebagian: hapus penanda hanya jika tak ada tweak aktif tersisa */
+        bf(&b, "if cat " BK_DIR "tweak_tuner*.bak 2>/dev/null | grep -q '^[^@]'; then echo \"Masih ada tweak aktif dari modul lain\"; "
+               "else device_config set_sync_disabled_for_tests none; rm -f " BK_PROFILE "; fi\n");
+    else
+        bf(&b, "if cat " BK_DIR "tweak_tuner*.bak 2>/dev/null | grep -q '^[^@]'; then echo \"Masih ada tweak aktif dari modul lain\"; "
+               "else device_config set_sync_disabled_for_tests none; fi\n");
+    bf(&b, "echo \"Selesai. Reboot bila perlu.\n@mnrdnn\"\n");
     return b.over ? -1 : 0;
 }
 
@@ -573,7 +576,7 @@ int tc_build_apply(const TcConfig *c, char *out, size_t cap, char *err, size_t e
             if (c->profile == TC_PROFILE_GAMING) emit_sections(&b, GAMING, N(GAMING));
             else emit_sections(&b, DAILY, N(DAILY));
             break;
-        case TC_M_OVERLAY:  mod_begin(&b, &MODS[i], 1); emit_overlay(&b, c); break;
+        case TC_M_OVERLAY:  mod_begin(&b, &MODS[i], 0); emit_overlay(&b, c); break;
         case TC_M_FPS:      mod_begin(&b, &MODS[i], 1); emit_fps(&b, c); break;
         case TC_M_DISPLAY:  mod_begin(&b, &MODS[i], 1); emit_flat(&b, M_DISPLAY, N(M_DISPLAY)); break;
         case TC_M_WM:       mod_begin(&b, &MODS[i], 0); emit_wm(&b, c); break;

@@ -314,10 +314,13 @@ class MainActivity : Activity() {
             .setNegativeButton("Batal", null).show()
     }
 
-    /** Memilih profil = menerapkan tweaknya; Standar = kembalikan semua ke bawaan. Status dibaca ulang setelah selesai. */
+    /** Memilih profil = reset semua modul dulu, lalu terapkan tweak profil baru. Standar = cukup reset semua. */
     private fun activateProfile(p: Int) {
         if (liveRunning) return toast("Masih ada proses yang berjalan")
-        val s = buildApply(0, p) ?: return
+        val apply = buildApply(0, p) ?: return
+        // Reset semua modul supaya tweak profil lama (termasuk modul bersama) tidak tertinggal.
+        val revert = if (p == Native.STANDARD) null else try { Native.buildRevert(0) } catch (e: Throwable) { null }
+        val s = if (revert != null) revert + "\n" + apply else apply
         savePrefs()
         DebugLog.d("aktifkan profil ${profileName(p)}")
         runLive(s)
@@ -1059,6 +1062,17 @@ class MainActivity : Activity() {
             }
         )
         btnTheme.setColorFilter(getColor(R.color.t_on_surface))
+        btnTheme.isClickable = true
+        btnTheme.setOnClickListener {
+            val darkNow = when (prefs.getInt("ikuti sistem", 0)) {
+                1 -> false
+                2 -> true
+                else -> isDark()
+            }
+            prefs.edit().putInt("ikuti sistem", if (darkNow) 1 else 2)
+                .putInt("page_restore", page).commit()
+            recreate()
+        }
         listOf(R.id.navLauncher, R.id.navTerminal, R.id.navAbout, R.id.navSettings).forEachIndexed { i, id ->
             findViewById<View>(id).setOnClickListener { showPage(if (page == i + 1) 0 else i + 1) }
         }
