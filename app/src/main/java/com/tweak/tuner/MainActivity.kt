@@ -211,6 +211,11 @@ class MainActivity : Activity() {
         etDpi = header.findViewById(R.id.etDpi)
         header.findViewById<View>(R.id.cardProfile).setOnClickListener { showProfileDialog() }
         header.findViewById<Button>(R.id.btnResetAll).setOnClickListener { resetAll() }
+        header.findViewById<Button>(R.id.btnQuickApplyGames).setOnClickListener { applyGames() }
+        header.findViewById<Button>(R.id.btnQuickFps).setOnClickListener { applyForGames(Native.M_FPS) }
+        header.findViewById<Button>(R.id.btnQuickOverlay).setOnClickListener { applyForGames(Native.M_OVERLAY) }
+        header.findViewById<Button>(R.id.btnQuickTweak).setOnClickListener { applyModule(Native.M_TWEAK) }
+        header.findViewById<Button>(R.id.btnQuickDisplay).setOnClickListener { applyModule(Native.M_DISPLAY) }
         llModules = header.findViewById(R.id.llModules)
         swAll = header.findViewById(R.id.swAll)
 
@@ -915,9 +920,15 @@ class MainActivity : Activity() {
         return card
     }
 
-    private fun addModule(title: String, desc: String, mask: Int, extra: ((LinearLayout) -> Unit)? = null) {
-        val card = newCard(title, desc)
-        extra?.invoke(card)
+    /** Terapkan modul yang butuh game terpilih (FPS / overlay). */
+    private fun applyForGames(mask: Int) {
+        if (selected.isEmpty()) return toast("Pilih game dulu")
+        applyModule(mask)
+    }
+
+    private fun buildModuleCards() {
+        // Satu kartu ringkas untuk ukuran layar & DPI (modul lain ada di Aksi cepat)
+        val card = newCard("Ukuran layar & DPI", "wm size dan wm density dari kolom di atas. Nilai ekstrem ditolak.")
         fun btn(label: String, style: Int, click: () -> Unit) = Button(this, null, 0, style).apply {
             text = label
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -926,37 +937,24 @@ class MainActivity : Activity() {
         }
         card.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(btn("Terapkan", R.style.Tweak_Button_Filled) { applyModule(mask) })
-            addView(btn("Reset", R.style.Tweak_Button_Tonal) { resetModule(mask) })
+            addView(btn("Terapkan", R.style.Tweak_Button_Filled) { applyModule(Native.M_WM) })
+            addView(btn("Reset", R.style.Tweak_Button_Tonal) { resetModule(Native.M_WM) })
         })
         llModules.addView(card)
-    }
 
-    private fun buildModuleCards() {
-        addModule("Tweak sistem", "Tweak device_config sesuai mode (Gaming / Harian)", Native.M_TWEAK)
-        addModule("Game overlay", "FPS maks + skala resolusi + mode performa untuk game terpilih", Native.M_OVERLAY)
-        addModule("Kunci FPS", "Kunci FPS per game terpilih (mode performa) sesuai kolom FPS", Native.M_FPS)
-        addModule("Display", "Refresh rate tidak turun saat idle / daya rendah", Native.M_DISPLAY)
-        addModule("Ukuran layar & DPI", "wm size dan wm density dari kolom di atas", Native.M_WM)
-        val card = newCard("Renderer per game",
+        val rcard = newCard("Renderer per game",
             "Info driver grafis. Tekan lama sebuah game di daftar untuk memilih renderer-nya (langsung diterapkan).")
         llRend = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(8)) }
-        card.addView(llRend)
+        rcard.addView(llRend)
         updateRendererCard()
-        fun b(label: String, style: Int, click: () -> Unit) = Button(this, null, 0, style).apply {
-            text = label
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                .apply { marginEnd = dp(4); marginStart = dp(4) }
-            setOnClickListener { click() }
-        }
-        card.addView(LinearLayout(this).apply {
+        rcard.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(b("Deteksi ulang", R.style.Tweak_Button_Tonal) { detectRenderers(false) })
-            addView(b("Reset", R.style.Tweak_Button_Tonal) {
+            addView(btn("Deteksi ulang", R.style.Tweak_Button_Tonal) { detectRenderers(false) })
+            addView(btn("Reset", R.style.Tweak_Button_Tonal) {
                 resetModule(Native.M_RENDERER); rend.clear(); savePrefs(); refreshRows()
             })
         })
-        llModules.addView(card)
+        llModules.addView(rcard)
     }
 
     private fun startOverlay() {

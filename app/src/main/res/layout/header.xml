@@ -140,14 +140,86 @@
     </LinearLayout>
 
 
-    <!-- Darurat: satu tombol untuk mengembalikan semua tweak -->
-    <Button
-        android:id="@+id/btnResetAll"
-        style="@style/Tweak.Button.Filled"
+    <!-- Aksi cepat: tombol terapkan yang paling sering dipakai -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:text="Reset semua"/>
+        android:background="@drawable/bg_card"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <TextView
+            style="@style/TweakSection"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="4dp"
+            android:paddingBottom="4dp"
+            android:text="Aksi cepat"/>
+
+        <Button
+            android:id="@+id/btnQuickApplyGames"
+            style="@style/Tweak.Button.Filled"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Terapkan overlay + FPS"/>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnQuickFps"
+                style="@style/Tweak.Button.Tonal"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="FPS"/>
+
+            <Button
+                android:id="@+id/btnQuickOverlay"
+                style="@style/Tweak.Button.Tonal"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="Overlay"/>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnQuickTweak"
+                style="@style/Tweak.Button.Tonal"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Tweak sistem"/>
+
+            <Button
+                android:id="@+id/btnQuickDisplay"
+                style="@style/Tweak.Button.Tonal"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="Display"/>
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btnResetAll"
+            style="@style/Tweak.Button.Tonal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Reset semua"/>
+    </LinearLayout>
 
     <!-- Parameter: FPS + Skala -->
     <LinearLayout
