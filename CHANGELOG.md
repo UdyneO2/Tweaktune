@@ -1,3 +1,9 @@
+## v2.0
+- Pembaruan dalam aplikasi lewat GitHub Release: cek rilis terbaru saat aplikasi dibuka, notifikasi bila ada versi baru, unduh APK, lalu pasang dari notifikasi. Tombol Cek pembaruan ada di halaman Tentang.
+- FAB dipindah ke tengah bawah. Menu kecepatan kini punya item Ukuran layar & DPI; kartu lama di daftar dihapus.
+- Tema terang diperbaiki: palet Warm Terracotta terang untuk latar, kartu, tombol, FAB, gauge, dan ikon status bar.
+- Kode tidak terpakai dihapus.
+
 ## Changelog
 - **1.9** Navigasi bawah 1 baris 4 menu, masing-masing satu halaman: Script launcher (daftar script + author/tanggal), Terminal (perintah tweakcore langsung), Tentang, Pengaturan (tema, DNS, FPS counter, mode debug, author). Titik tiga diganti toggle tema malam. Fix: status profil tidak berubah setelah dijalankan; reset semua kembali ke Standar; FPS counter `novalid` di Android 14+ (fallback timestats).
 - **1.8** Profil dipilih lewat card (tab dihapus) + deteksi profil aktif saat dibuka. Menu Debug log hanya saat mode debug aktif. Perbaikan FPS counter yang selalu 0 (layer salah pilih, fallback timestats, log ke Debug log). Card renderer hanya info; terapkan/reset lewat tekan lama game. Game + daftar jadi satu card.

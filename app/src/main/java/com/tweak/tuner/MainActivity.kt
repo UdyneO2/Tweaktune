@@ -3,11 +3,9 @@ package com.tweak.tuner
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
-import android.graphics.Color
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.view.MotionEvent
-import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.app.Activity
@@ -33,23 +31,17 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.text.Editable
-import android.text.SpannableString
 import android.text.TextWatcher
-import android.text.style.ForegroundColorSpan
-import android.text.style.RelativeSizeSpan
-import android.text.style.StyleSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
-import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -98,6 +90,8 @@ class MainActivity : Activity() {
     private lateinit var tvHomeBenchRamDelta: TextView
     private lateinit var tvHomeBenchNote: TextView
     private lateinit var btnHomeBench: Button
+    private lateinit var tvUpdateState: TextView
+    private lateinit var btnCheckUpdate: Button
     private lateinit var navBar: View
     private lateinit var fabRoot: View
     private lateinit var fabPanel: View
@@ -109,6 +103,7 @@ class MainActivity : Activity() {
     private lateinit var fabQuickOverlay: View
     private lateinit var fabQuickTweak: View
     private lateinit var fabQuickDisplay: View
+    private lateinit var fabQuickSize: View
     private lateinit var fabResetAll: View
     private var fabOpen = false
     private var fabPulseAnim: ObjectAnimator? = null
@@ -252,6 +247,7 @@ class MainActivity : Activity() {
         fabQuickOverlay = findViewById(R.id.fabQuickOverlay)
         fabQuickTweak = findViewById(R.id.fabQuickTweak)
         fabQuickDisplay = findViewById(R.id.fabQuickDisplay)
+        fabQuickSize = findViewById(R.id.fabQuickSize)
         fabResetAll = findViewById(R.id.fabResetAll)
         fabRoot.setOnClickListener { toggleFab() }
         fabScrim.setOnClickListener { closeFab() }
@@ -260,10 +256,11 @@ class MainActivity : Activity() {
         fabQuickOverlay.setOnClickListener { fabAction { applyForGames(Native.M_OVERLAY) } }
         fabQuickTweak.setOnClickListener { fabAction { applyModule(Native.M_TWEAK) } }
         fabQuickDisplay.setOnClickListener { fabAction { applyModule(Native.M_DISPLAY) } }
+        fabQuickSize.setOnClickListener { fabAction { applyModule(Native.M_WM) } }
         fabResetAll.setOnClickListener { fabAction { resetAll() } }
         pressScale(fabRoot)
-        listOf(fabApplyGames, fabQuickFps, fabQuickOverlay,
-            fabQuickTweak, fabQuickDisplay, fabResetAll).forEach { pressScale(it) }
+        listOf(fabApplyGames, fabQuickFps, fabQuickOverlay, fabQuickTweak,
+            fabQuickDisplay, fabQuickSize, fabResetAll).forEach { pressScale(it) }
         llModules = header.findViewById(R.id.llModules)
         swAll = header.findViewById(R.id.swAll)
         tvHomeBenchCpu = header.findViewById(R.id.tvHomeBenchCpu)
@@ -279,7 +276,7 @@ class MainActivity : Activity() {
         tvHomeBenchRam.label = "RAM"
         tvHomeBenchCpu.accent = getColor(R.color.fab_peach)
         tvHomeBenchGpu.accent = getColor(R.color.fab_peach)
-        tvHomeBenchRam.accent = Color.parseColor("#C96A52")
+        tvHomeBenchRam.accent = getColor(R.color.bench_ram)
         btnHomeBench.setOnClickListener { runHomeBench() }
         pressScale(btnHomeBench)
         showHomeBench()
@@ -330,7 +327,12 @@ class MainActivity : Activity() {
         etDpi.setOnEditorActionListener(done)
         etSize.setOnEditorActionListener(done)
 
+        tvUpdateState = findViewById(R.id.tvUpdateState)
+        btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
+        btnCheckUpdate.setOnClickListener { checkForUpdate(true) }
         setupPages()
+        UpdateManager.check(this, false, null)
+        handleUpdateIntent(intent)
 
         Shizuku.addBinderReceivedListenerSticky(binderListener)
         Shizuku.addBinderDeadListener(deadListener)
@@ -344,7 +346,17 @@ class MainActivity : Activity() {
         super.onResume()
         swFps?.let { syncingFps = true; it.isChecked = OverlayService.running; syncingFps = false }
         showHomeBench()
+        if (prefs.getBoolean("update_install_pending", false) &&
+            (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())) {
+            installDownloaded()
+        }
         handler.post(watcher)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleUpdateIntent(intent)
     }
 
     override fun onPause() {
@@ -688,7 +700,7 @@ class MainActivity : Activity() {
         }
         val total = DeviceCheck.total(checks)
         if (total < DeviceCheck.PASS) {
-            val detail = checks.joinToString("\n") { "• ${it.name}: ${it.score}/${DeviceCheck.FULL} — ${it.note}" }
+            val detail = checks.joinToString("\n") { "• ${it.name}: ${it.score}/${DeviceCheck.FULL}, ${it.note}" }
             AlertDialog.Builder(this).setTitle("Perangkat belum didukung")
                 .setMessage("Nilai dukungan $total/${DeviceCheck.MAX}. Tweak tidak diterapkan.\n\n$detail")
                 .setPositiveButton("Mengerti", null).show()
@@ -1005,7 +1017,7 @@ class MainActivity : Activity() {
         fabPanel.visibility = View.VISIBLE
 
         // Pill muncul bergantian dari bawah ke atas (staggered spring)
-        val btns = listOf(fabResetAll, fabQuickDisplay, fabQuickTweak,
+        val btns = listOf(fabResetAll, fabQuickSize, fabQuickDisplay, fabQuickTweak,
             fabQuickOverlay, fabQuickFps, fabApplyGames)
         btns.forEachIndexed { i, v ->
             v.animate().cancel()
@@ -1110,7 +1122,7 @@ class MainActivity : Activity() {
 
     private fun setDeltaBadge(tv: TextView, old: Long, new: Long, hadOld: Boolean) {
         if (!hadOld || old <= 0L || new <= 0L) {
-            tv.text = "— 0%"
+            tv.text = "0%"
             tv.setTextColor(getColor(R.color.bench_neutral))
             return
         }
@@ -1119,7 +1131,7 @@ class MainActivity : Activity() {
         when {
             p > 0.05 -> { tv.text = "▲ +$r%"; tv.setTextColor(getColor(R.color.bench_up)) }
             p < -0.05 -> { tv.text = "▼ -$r%"; tv.setTextColor(getColor(R.color.bench_down)) }
-            else -> { tv.text = "— 0%"; tv.setTextColor(getColor(R.color.bench_neutral)) }
+            else -> { tv.text = "0%"; tv.setTextColor(getColor(R.color.bench_neutral)) }
         }
     }
 
@@ -1183,21 +1195,13 @@ class MainActivity : Activity() {
     }
 
     private fun buildModuleCards() {
-        // Satu kartu ringkas untuk ukuran layar & DPI (modul lain ada di Aksi cepat)
-        val card = newCard("Ukuran layar & DPI", "wm size dan wm density dari kolom di atas. Nilai ekstrem ditolak.")
+        // Ukuran layar & DPI ada di FAB; kartu di daftar tinggal info renderer.
         fun btn(label: String, style: Int, click: () -> Unit) = Button(this, null, 0, style).apply {
             text = label
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 .apply { marginEnd = dp(4); marginStart = dp(4) }
             setOnClickListener { click() }
         }
-        card.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(btn("Terapkan", R.style.Tweak_Button_Filled) { applyModule(Native.M_WM) })
-            addView(btn("Reset", R.style.Tweak_Button_Tonal) { resetModule(Native.M_WM) })
-        })
-        llModules.addView(card)
-
         val rcard = newCard("Renderer per game",
             "Info driver grafis. Tekan lama sebuah game di daftar untuk memilih renderer-nya (langsung diterapkan).")
         llRend = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(8)) }
@@ -1419,7 +1423,7 @@ class MainActivity : Activity() {
         "AdGuard · dns.adguard.com" to "dns.adguard.com", "Kustom" to "custom"
     )
     private val CHANGELOG =
-        "2.0  Final changes.\n" +
+        "2.0  Pembaruan dalam aplikasi lewat GitHub Release dengan notifikasi, FAB di tengah dengan menu ukuran layar & DPI, tema terang diperbaiki.\n" +
         "1.9  Navigasi bawah 4 halaman (Script, Terminal, Tentang, Setelan), tombol tema malam, DNS, perbaikan status profil dan FPS counter (Android 14+).\n" +
         "1.8  Profil lewat card + status aktif, mode debug, satu card game.\n" +
         "1.7  FPS counter overlay, info GPU, daftar game ala Pengaturan.\n" +
@@ -1609,7 +1613,7 @@ class MainActivity : Activity() {
     private fun setupTerminalPage() {
         tvTermOut = findViewById(R.id.tvTermOut)
         etTerm = findViewById(R.id.etTerm)
-        tvTermOut.text = "tweakcore — ketik help untuk daftar perintah.\n\n"
+        tvTermOut.text = "tweakcore: ketik help untuk daftar perintah.\n\n"
         findViewById<View>(R.id.btnTermRun).setOnClickListener { submitTerm() }
         etTerm.setOnEditorActionListener { _, id, _ ->
             if (id == EditorInfo.IME_ACTION_SEND) { submitTerm(); true } else false
@@ -1684,6 +1688,8 @@ class MainActivity : Activity() {
         @Suppress("DEPRECATION")
         val code = pi?.versionCode ?: 0
         findViewById<TextView>(R.id.tvAboutVer).text = "Versi ${pi?.versionName ?: "?"}"
+        tvUpdateState.text = UpdateManager.release(this)?.let { "Tersedia ${it.tag}" }
+            ?: "Versi ${UpdateManager.currentVersion(this)} terpasang"
         findViewById<TextView>(R.id.tvAboutInfo).text = buildString {
             appendLine("Android   : ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
             appendLine("Perangkat : ${Build.MANUFACTURER} ${Build.MODEL}")
@@ -1792,6 +1798,80 @@ class MainActivity : Activity() {
             }
             rgDns.check(4000 + idx)
             if (idx == 5) etDnsHost.setText(host)
+        }
+    }
+
+    // ───── Pembaruan aplikasi (GitHub Release) ─────
+    private fun checkForUpdate(force: Boolean) {
+        if (force) {
+            tvUpdateState.text = "Memeriksa rilis terbaru…"
+            btnCheckUpdate.isEnabled = false
+        }
+        UpdateManager.check(this, force) { r ->
+            if (isFinishing || isDestroyed) return@check
+            btnCheckUpdate.isEnabled = true
+            when {
+                r != null -> {
+                    tvUpdateState.text = "Tersedia ${r.tag}"
+                    showUpdateDialog(r)
+                }
+                force -> {
+                    tvUpdateState.text = "Sudah versi terbaru (${UpdateManager.currentVersion(this)})"
+                    toast("Sudah versi terbaru")
+                }
+                else -> tvUpdateState.text =
+                    "Versi ${UpdateManager.currentVersion(this)} terpasang"
+            }
+        }
+    }
+
+    private fun showUpdateDialog(r: UpdateManager.Release) {
+        val msg = buildString {
+            append("Versi terpasang: ${UpdateManager.currentVersion(this@MainActivity)}\n")
+            append("Versi rilis: ${r.tag}")
+            if (r.notes.isNotBlank()) {
+                append("\n\n")
+                append(r.notes.take(1500))
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Pembaruan tersedia")
+            .setMessage(msg)
+            .setPositiveButton("Unduh & pasang") { _, _ ->
+                UpdateManager.download(this, r)
+                toast("Mengunduh pembaruan…")
+            }
+            .setNeutralButton("Buka rilis") { _, _ -> UpdateManager.openPage(this, r) }
+            .setNegativeButton("Nanti", null)
+            .show()
+    }
+
+    private fun handleUpdateIntent(i: Intent?) {
+        if (i == null) return
+        if (i.getBooleanExtra(UpdateManager.EXTRA_INSTALL_UPDATE, false)) {
+            installDownloaded()
+        } else if (i.getBooleanExtra(UpdateManager.EXTRA_SHOW_UPDATE, false)) {
+            UpdateManager.release(this)?.let { showUpdateDialog(it) }
+        }
+        i.removeExtra(UpdateManager.EXTRA_INSTALL_UPDATE)
+        i.removeExtra(UpdateManager.EXTRA_SHOW_UPDATE)
+    }
+
+    /** Pasang APK yang sudah diunduh; minta izin sumber tidak dikenal dulu bila perlu. */
+    private fun installDownloaded() {
+        val uri = prefs.getString("update_apk_uri", null) ?: return
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            toast("Izinkan pemasangan dari Tweak Tuner, lalu kembali ke aplikasi")
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
+        prefs.edit().putBoolean("update_install_pending", false).apply()
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW)
+                .setDataAndType(Uri.parse(uri), "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            toast("Gagal membuka pemasang: ${e.message}")
         }
     }
 

@@ -335,7 +335,7 @@
                     android:paddingTop="3dp"
                     android:paddingEnd="10dp"
                     android:paddingBottom="3dp"
-                    android:text="— 0%"
+                    android:text="0%"
                     android:textColor="@color/bench_neutral"
                     android:textSize="11sp"
                     android:textStyle="bold"/>
@@ -363,7 +363,7 @@
                     android:paddingTop="3dp"
                     android:paddingEnd="10dp"
                     android:paddingBottom="3dp"
-                    android:text="— 0%"
+                    android:text="0%"
                     android:textColor="@color/bench_neutral"
                     android:textSize="11sp"
                     android:textStyle="bold"/>
@@ -391,7 +391,7 @@
                     android:paddingTop="3dp"
                     android:paddingEnd="10dp"
                     android:paddingBottom="3dp"
-                    android:text="— 0%"
+                    android:text="0%"
                     android:textColor="@color/bench_neutral"
                     android:textSize="11sp"
                     android:textStyle="bold"/>

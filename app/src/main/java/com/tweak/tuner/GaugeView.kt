@@ -3,7 +3,6 @@ package com.tweak.tuner
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -29,7 +28,7 @@ class GaugeView @JvmOverloads constructor(
     var valueText: String = "–"
         set(v) { field = v; invalidate() }
 
-    var accent: Int = Color.parseColor("#FFC2B4")
+    var accent: Int = context.getColor(R.color.t_primary)
 
     private var animProgress = 0f
     private var animator: ValueAnimator? = null
@@ -37,7 +36,7 @@ class GaugeView @JvmOverloads constructor(
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
-        color = Color.parseColor("#4A322C")
+        color = context.getColor(R.color.t_container)
     }
     private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -46,17 +45,17 @@ class GaugeView @JvmOverloads constructor(
     private val needlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
-        color = Color.parseColor("#F5ECEA")
+        color = context.getColor(R.color.t_on_surface)
     }
     private val hubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = Typeface.DEFAULT_BOLD
-        color = Color.parseColor("#F5ECEA")
+        color = context.getColor(R.color.t_on_surface)
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        color = Color.parseColor("#B0A29D")
+        color = context.getColor(R.color.t_on_variant)
     }
     private val oval = RectF()
 
@@ -116,7 +115,7 @@ class GaugeView @JvmOverloads constructor(
 
         hubPaint.color = accent
         canvas.drawCircle(cx, cy, sw * 0.55f, hubPaint)
-        hubPaint.color = Color.parseColor("#F5ECEA")
+        hubPaint.color = context.getColor(R.color.t_on_surface)
         canvas.drawCircle(cx, cy, sw * 0.22f, hubPaint)
 
         // Angka skor di tengah bawah, label kecil di bawahnya

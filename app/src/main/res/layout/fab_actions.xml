@@ -20,8 +20,7 @@
         android:id="@+id/fabPanel"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_marginEnd="20dp"
+        android:layout_gravity="bottom|center_horizontal"
         android:layout_marginBottom="164dp"
         android:clipChildren="false"
         android:clipToPadding="false"
@@ -235,6 +234,47 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/fabQuickSize"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?android:attr/selectableItemBackgroundBorderless"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_capsule_dark"
+                android:paddingStart="14dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="8dp"
+                android:text="Ukuran layar &amp; DPI"
+                android:textColor="@color/fab_on_brown"
+                android:textSize="13sp"
+                android:textStyle="bold"/>
+
+            <FrameLayout
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_circle_brown">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_screen_size"
+                    android:tint="@color/fab_on_brown"/>
+            </FrameLayout>
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/fabResetAll"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -281,8 +321,7 @@
         android:id="@+id/fabRoot"
         android:layout_width="52dp"
         android:layout_height="52dp"
-        android:layout_gravity="bottom|end"
-        android:layout_marginEnd="20dp"
+        android:layout_gravity="bottom|center_horizontal"
         android:layout_marginBottom="100dp"
         android:clickable="true"
         android:clipChildren="false"
