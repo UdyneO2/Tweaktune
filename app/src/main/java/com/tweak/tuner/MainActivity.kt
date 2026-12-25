@@ -3,6 +3,10 @@ package com.tweak.tuner
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
+import android.graphics.Color
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.view.MotionEvent
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
@@ -86,11 +90,15 @@ class MainActivity : Activity() {
     private lateinit var etSize: EditText
     private lateinit var etDpi: EditText
     private lateinit var llModules: LinearLayout
-    private lateinit var tvHomeBenchCpu: TextView
-    private lateinit var tvHomeBenchGpu: TextView
-    private lateinit var tvHomeBenchRam: TextView
+    private lateinit var tvHomeBenchCpu: GaugeView
+    private lateinit var tvHomeBenchGpu: GaugeView
+    private lateinit var tvHomeBenchRam: GaugeView
+    private lateinit var tvHomeBenchCpuDelta: TextView
+    private lateinit var tvHomeBenchGpuDelta: TextView
+    private lateinit var tvHomeBenchRamDelta: TextView
     private lateinit var tvHomeBenchNote: TextView
     private lateinit var btnHomeBench: Button
+    private lateinit var navBar: View
     private lateinit var fabRoot: View
     private lateinit var fabPanel: View
     private lateinit var fabScrim: View
@@ -233,6 +241,7 @@ class MainActivity : Activity() {
         etDpi = header.findViewById(R.id.etDpi)
         header.findViewById<View>(R.id.cardProfile).setOnClickListener { showProfileDialog() }
         // Aksi cepat: FAB + panel speed dial (fungsi sama seperti kartu lama)
+        navBar = findViewById(R.id.navBar)
         fabRoot = findViewById(R.id.fabRoot)
         fabPanel = findViewById(R.id.fabPanel)
         fabScrim = findViewById(R.id.fabScrim)
@@ -252,14 +261,27 @@ class MainActivity : Activity() {
         fabQuickTweak.setOnClickListener { fabAction { applyModule(Native.M_TWEAK) } }
         fabQuickDisplay.setOnClickListener { fabAction { applyModule(Native.M_DISPLAY) } }
         fabResetAll.setOnClickListener { fabAction { resetAll() } }
+        pressScale(fabRoot)
+        listOf(fabApplyGames, fabQuickFps, fabQuickOverlay,
+            fabQuickTweak, fabQuickDisplay, fabResetAll).forEach { pressScale(it) }
         llModules = header.findViewById(R.id.llModules)
         swAll = header.findViewById(R.id.swAll)
         tvHomeBenchCpu = header.findViewById(R.id.tvHomeBenchCpu)
         tvHomeBenchGpu = header.findViewById(R.id.tvHomeBenchGpu)
         tvHomeBenchRam = header.findViewById(R.id.tvHomeBenchRam)
+        tvHomeBenchCpuDelta = header.findViewById(R.id.tvHomeBenchCpuDelta)
+        tvHomeBenchGpuDelta = header.findViewById(R.id.tvHomeBenchGpuDelta)
+        tvHomeBenchRamDelta = header.findViewById(R.id.tvHomeBenchRamDelta)
         tvHomeBenchNote = header.findViewById(R.id.tvHomeBenchNote)
         btnHomeBench = header.findViewById(R.id.btnHomeBench)
+        tvHomeBenchCpu.label = "CPU"
+        tvHomeBenchGpu.label = "GPU"
+        tvHomeBenchRam.label = "RAM"
+        tvHomeBenchCpu.accent = getColor(R.color.fab_peach)
+        tvHomeBenchGpu.accent = getColor(R.color.fab_peach)
+        tvHomeBenchRam.accent = Color.parseColor("#C96A52")
         btnHomeBench.setOnClickListener { runHomeBench() }
+        pressScale(btnHomeBench)
         showHomeBench()
 
         // Daftar game bergaya Pengaturan Apps: ikon, nama, paket, kotak centang
@@ -948,17 +970,17 @@ class MainActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.bg_card)
-            setPadding(dp(16), dp(16), dp(16), dp(12))
+            setPadding(dp(12), dp(12), dp(12), dp(10))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(12) }
+            ).apply { topMargin = dp(8) }
         }
         card.addView(TextView(this).apply {
-            text = title; textSize = 16f; typeface = Typeface.DEFAULT_BOLD
+            text = title; textSize = 15f; typeface = Typeface.DEFAULT_BOLD
             setTextColor(getColor(R.color.t_on_surface))
         })
         card.addView(TextView(this).apply {
-            text = desc; textSize = 12f; setPadding(0, dp(2), 0, dp(8))
+            text = desc; textSize = 12f; setPadding(0, dp(2), 0, dp(4))
             setTextColor(getColor(R.color.t_on_variant))
         })
         return card
@@ -976,26 +998,24 @@ class MainActivity : Activity() {
         fabScrim.alpha = 0f
         fabScrim.visibility = View.VISIBLE
         fabScrim.animate().alpha(1f).setDuration(200).start()
+        setContentBlur(true)
 
-        fabPanel.visibility = View.VISIBLE
         fabPanel.animate().cancel()
-        fabPanel.alpha = 0f
-        fabPanel.scaleX = 0.86f
-        fabPanel.scaleY = 0.86f
-        fabPanel.translationY = dp(36).toFloat()
-        fabPanel.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
-            .setDuration(260).setInterpolator(OvershootInterpolator(1.4f)).start()
+        fabPanel.alpha = 1f
+        fabPanel.visibility = View.VISIBLE
 
-        // Tombol muncul bergantian (staggered)
-        val btns = listOf(fabApplyGames, fabQuickFps, fabQuickOverlay,
-            fabQuickTweak, fabQuickDisplay, fabResetAll)
+        // Pill muncul bergantian dari bawah ke atas (staggered spring)
+        val btns = listOf(fabResetAll, fabQuickDisplay, fabQuickTweak,
+            fabQuickOverlay, fabQuickFps, fabApplyGames)
         btns.forEachIndexed { i, v ->
             v.animate().cancel()
             v.alpha = 0f
-            v.translationY = dp(12).toFloat()
-            v.animate().alpha(1f).translationY(0f)
-                .setStartDelay(40L * i).setDuration(220)
-                .setInterpolator(DecelerateInterpolator()).start()
+            v.translationY = dp(18).toFloat()
+            v.scaleX = 0.9f
+            v.scaleY = 0.9f
+            v.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+                .setStartDelay(40L * i).setDuration(260)
+                .setInterpolator(OvershootInterpolator(1.2f)).start()
         }
 
         // Ikon + berputar 45° menjadi ×
@@ -1009,18 +1029,42 @@ class MainActivity : Activity() {
         if (!fabOpen) return
         fabOpen = false
         stopFabPulse()
+        setContentBlur(false)
         fabScrim.animate().cancel()
         fabScrim.animate().alpha(0f).setDuration(180).withEndAction {
             if (!fabOpen) fabScrim.visibility = View.GONE
         }.start()
         fabPanel.animate().cancel()
-        fabPanel.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).translationY(dp(24).toFloat())
-            .setDuration(160).setInterpolator(AccelerateInterpolator()).withEndAction {
-                if (!fabOpen) fabPanel.visibility = View.GONE
-            }.start()
+        fabPanel.animate().alpha(0f).setDuration(120).withEndAction {
+            if (!fabOpen) {
+                fabPanel.visibility = View.GONE
+                fabPanel.alpha = 1f
+            }
+        }.start()
         fabIcon.animate().cancel()
         fabIcon.animate().rotation(0f).setDuration(260)
             .setInterpolator(OvershootInterpolator(1.6f)).start()
+    }
+
+    /** Blur konten di belakang panel pada Android 12+; versi lama memakai scrim alpha. */
+    private fun setContentBlur(on: Boolean) {
+        if (Build.VERSION.SDK_INT < 31) return
+        val fx = if (on) RenderEffect.createBlurEffect(18f, 18f, Shader.TileMode.CLAMP) else null
+        list.setRenderEffect(fx)
+        navBar.setRenderEffect(fx)
+    }
+
+    /** Efek tekan halus: skala turun ke 0.95 lalu kembali. */
+    private fun pressScale(v: View) {
+        v.setOnTouchListener { view, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> view.animate().cancel()
+                    .animate().scaleX(0.95f).scaleY(0.95f).setDuration(90).start()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> view.animate().cancel()
+                    .animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+            }
+            false
+        }
     }
 
     /** Tutup panel dulu, lalu jalankan aksi yang sama seperti sebelumnya. */
@@ -1056,19 +1100,45 @@ class MainActivity : Activity() {
     }
 
     // ───── Benchmark CPU / GPU / RAM di menu utama ─────
+    private fun cpuProg(v: Long) = (v / 6000f).coerceIn(0f, 1f)
+    private fun gpuProg(v: Int) = (v / 120f).coerceIn(0f, 1f)
+    private fun ramProg(v: Long) = (v / 30000f).coerceIn(0f, 1f)
+
+    private fun setDeltaBadge(tv: TextView, old: Long, new: Long, hadOld: Boolean) {
+        if (!hadOld || old <= 0L || new <= 0L) {
+            tv.text = "— 0%"
+            tv.setTextColor(getColor(R.color.bench_neutral))
+            return
+        }
+        val p = (new - old) * 100.0 / old
+        val r = String.format(Locale("id", "ID"), "%.1f", kotlin.math.abs(p))
+        when {
+            p > 0.05 -> { tv.text = "▲ +$r%"; tv.setTextColor(getColor(R.color.bench_up)) }
+            p < -0.05 -> { tv.text = "▼ -$r%"; tv.setTextColor(getColor(R.color.bench_down)) }
+            else -> { tv.text = "— 0%"; tv.setTextColor(getColor(R.color.bench_neutral)) }
+        }
+    }
+
     private fun showHomeBench() {
         if (!::tvHomeBenchCpu.isInitialized) return
         val last = Bench.load(this)
+        setDeltaBadge(tvHomeBenchCpuDelta, 0L, 0L, false)
+        setDeltaBadge(tvHomeBenchGpuDelta, 0L, 0L, false)
+        setDeltaBadge(tvHomeBenchRamDelta, 0L, 0L, false)
         if (last == null) {
-            tvHomeBenchCpu.text = "CPU  –"
-            tvHomeBenchGpu.text = "GPU  –"
-            tvHomeBenchRam.text = "RAM  –"
+            tvHomeBenchCpu.valueText = "–"; tvHomeBenchCpu.setProgress(0f, false)
+            tvHomeBenchGpu.valueText = "–"; tvHomeBenchGpu.setProgress(0f, false)
+            tvHomeBenchRam.valueText = "–"; tvHomeBenchRam.setProgress(0f, false)
             tvHomeBenchNote.text = "Belum ada hasil"
             return
         }
-        tvHomeBenchCpu.text = "CPU  ${Bench.fmtCpu(last.cpu)}"
-        tvHomeBenchGpu.text = "GPU  ${Bench.fmtGpu(last.gpu)}"
-        tvHomeBenchRam.text = "RAM  ${Bench.fmtRam(last.ram)}"
+        tvHomeBenchCpu.valueText = if (last.cpu > 0) last.cpu.toString() else "–"
+        tvHomeBenchCpu.setProgress(cpuProg(last.cpu), false)
+        tvHomeBenchGpu.valueText = if (last.gpu > 0) last.gpu.toString() else "–"
+        tvHomeBenchGpu.setProgress(gpuProg(last.gpu), false)
+        tvHomeBenchRam.valueText = if (last.ram > 0)
+            String.format(Locale("id", "ID"), "%.1f", last.ram / 1000.0) else "–"
+        tvHomeBenchRam.setProgress(ramProg(last.ram), false)
         tvHomeBenchNote.text = "Cek terakhir: ${Bench.fmtTime(last.at)}"
     }
 
@@ -1081,14 +1151,22 @@ class MainActivity : Activity() {
                 DebugLog.d("benchmark gagal: ${e.javaClass.simpleName}: ${e.message}")
                 Bench.Values(0, 0, 0)
             }
+            val old = Bench.load(this)
             val cmp = Bench.compareAndSave(this, v)
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 btnHomeBench.isEnabled = true
                 btnHomeBench.text = "Uji sekarang"
-                tvHomeBenchCpu.text = "CPU  ${Bench.fmtCpu(v.cpu)}  ${cmp.cpu}"
-                tvHomeBenchGpu.text = "GPU  ${Bench.fmtGpu(v.gpu)}  ${cmp.gpu}"
-                tvHomeBenchRam.text = "RAM  ${Bench.fmtRam(v.ram)}  ${cmp.ram}"
+                tvHomeBenchCpu.valueText = if (v.cpu > 0) v.cpu.toString() else "–"
+                tvHomeBenchCpu.setProgress(cpuProg(v.cpu), true)
+                tvHomeBenchGpu.valueText = if (v.gpu > 0) v.gpu.toString() else "–"
+                tvHomeBenchGpu.setProgress(gpuProg(v.gpu), true)
+                tvHomeBenchRam.valueText = if (v.ram > 0)
+                    String.format(Locale("id", "ID"), "%.1f", v.ram / 1000.0) else "–"
+                tvHomeBenchRam.setProgress(ramProg(v.ram), true)
+                setDeltaBadge(tvHomeBenchCpuDelta, old?.cpu ?: 0L, v.cpu, old != null)
+                setDeltaBadge(tvHomeBenchGpuDelta, (old?.gpu ?: 0).toLong(), v.gpu.toLong(), old != null)
+                setDeltaBadge(tvHomeBenchRamDelta, old?.ram ?: 0L, v.ram, old != null)
                 tvHomeBenchNote.text = "Cek terakhir: ${Bench.fmtTime(cmp.at)}"
             }
         }.start()

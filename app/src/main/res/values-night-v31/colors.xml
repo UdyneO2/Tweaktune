@@ -1,11 +1,14 @@
 <resources>
-    <color name="t_surface">@android:color/system_neutral1_900</color>
-    <color name="t_card">@android:color/system_neutral2_800</color>
-    <color name="t_on_surface">@android:color/system_neutral1_100</color>
-    <color name="t_on_variant">@android:color/system_neutral2_200</color>
-    <color name="t_outline">@android:color/system_neutral2_400</color>
-    <color name="t_primary">@android:color/system_accent1_200</color>
-    <color name="t_on_primary">@android:color/system_accent1_800</color>
-    <color name="t_container">@android:color/system_accent1_700</color>
-    <color name="t_on_container">@android:color/system_accent1_100</color>
+    <color name="t_surface">#1E1412</color>
+    <color name="t_card">#362420</color>
+    <color name="t_on_surface">#F5ECEA</color>
+    <color name="t_on_variant">#B0A29D</color>
+    <color name="t_outline">#4E3832</color>
+    <color name="t_primary">#FFC2B4</color>
+    <color name="t_on_primary">#2D1814</color>
+    <color name="t_container">#4A322C</color>
+    <color name="t_on_container">#F5ECEA</color>
+    <color name="t_ok">#9BD88A</color>
+    <color name="t_on_ok">#1E1412</color>
+    <color name="t_accent_text">#FFC2B4</color>
 </resources>
