@@ -307,7 +307,7 @@ static const char STATUS[] =
     "#!/system/bin/sh\n"
     "D=/data/local/tmp\n"
     "any=0\n"
-    "    for x in tweak overlay fps display wm renderer anim; do\n"
+    "for x in tweak overlay fps display wm renderer anim; do\n"
     "  if [ -s \"$D/tweak_tuner.$x.bak\" ]; then echo \"MOD $x=1\"; any=1; else echo \"MOD $x=0\"; fi\n"
     "done\n"
     "[ -s \"$D/tweak_tuner.bak\" ] && any=1\n"
@@ -756,7 +756,7 @@ long long tc_bench_ram(void) {
 
 static const char HELP[] =
     "tweakcore " TC_VERSION " - perintah:\n"
-    "  apply gaming|daily|standard [--modules tweak,overlay,fps,display,wm,renderer]\n"
+    "  apply gaming|daily|standard [--modules tweak,overlay,fps,display,wm,renderer,anim]\n"
     "        [--fps N] [--scale X] [--games a.b,c.d] [--renderer a.b=angle,c.d=native]\n"
     "        [--size WxH] [--dpi N] [--angle] [--dry]\n"
     "  revert [modul,modul] [--dry]   kembalikan dari backup (kosong = semua)\n"
