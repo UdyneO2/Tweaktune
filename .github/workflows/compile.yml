@@ -13,7 +13,14 @@ jobs:
       - uses: ./.github/actions/setup-android
 
       - name: Compile Kotlin
-        run: gradle :app:compileDebugKotlin --no-daemon
+        run: gradle :app:compileDebugKotlin --no-daemon 2>&1 | tee compile.log; exit ${PIPESTATUS[0]}
+
+      - name: Simpan log kompilasi
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compile-log
+          path: compile.log
 
       - name: Build debug APK
         run: gradle :app:assembleDebug --no-daemon
