@@ -20,6 +20,15 @@ object Bench {
 
     private const val P = "tweak"
 
+    // Batas atas acuan untuk mengubah skor mentah menjadi persentase (maks 100%).
+    const val CPU_MAX = 6000L
+    const val GPU_MAX = 120
+    const val RAM_MAX = 30000L
+
+    fun cpuPct(v: Long) = (v.toFloat() / CPU_MAX * 100f).coerceIn(0f, 100f)
+    fun gpuPct(v: Int) = (v.toFloat() / GPU_MAX * 100f).coerceIn(0f, 100f)
+    fun ramPct(v: Long) = (v.toFloat() / RAM_MAX * 100f).coerceIn(0f, 100f)
+
     /** Jalankan benchmark. Panggil di thread latar (bukan UI). */
     fun run(): Values {
         val cpu = try { Native.benchCpu() } catch (e: Throwable) { 0L }
@@ -59,9 +68,6 @@ object Bench {
         return if (pct > 0) "▲ +$pct% dari cek lalu" else "▼ $pct% dari cek lalu"
     }
 
-    fun fmtCpu(v: Long) = if (v <= 0L) "–" else String.format(Locale("id", "ID"), "%,d skor", v)
-    fun fmtGpu(v: Int) = if (v <= 0) "–" else "$v fps"
-    fun fmtRam(v: Long) = if (v <= 0L) "–" else String.format(Locale("id", "ID"), "%.1f GB/s", v / 1000.0)
     fun fmtTime(at: Long) = SimpleDateFormat("d MMM, HH:mm", Locale("id", "ID")).format(Date(at))
 
     /** GPU: gambar 1365 segitiga ke permukaan di luar layar selama 1,2 detik, hitung fps. */

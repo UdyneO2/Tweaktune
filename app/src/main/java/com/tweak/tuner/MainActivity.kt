@@ -753,7 +753,7 @@ class MainActivity : Activity() {
     /** Output yang masuk saat proses masih berjalan (live). */
     private fun logLive(text: String) {
         tvLog.text = text
-        (tvLog.parent as? ScrollView)?.post { (tvLog.parent as ScrollView).fullScroll(View.FOCUS_DOWN) }
+        (tvLog.parent as? ScrollView)?.let { sv -> sv.post { sv.fullScroll(View.FOCUS_DOWN) } }
     }
 
     private fun logEnd(state: String) = setState(state, false)
@@ -1126,9 +1126,7 @@ class MainActivity : Activity() {
     }
 
     // ───── Benchmark CPU / GPU / RAM di menu utama ─────
-    private fun cpuProg(v: Long) = (v / 6000f).coerceIn(0f, 1f)
-    private fun gpuProg(v: Int) = (v / 120f).coerceIn(0f, 1f)
-    private fun ramProg(v: Long) = (v / 30000f).coerceIn(0f, 1f)
+
 
     private fun setDeltaBadge(tv: TextView, old: Long, new: Long, hadOld: Boolean) {
         if (!hadOld || old <= 0L || new <= 0L) {
@@ -1158,13 +1156,15 @@ class MainActivity : Activity() {
             tvHomeBenchNote.text = "Belum ada hasil"
             return
         }
-        tvHomeBenchCpu.valueText = if (last.cpu > 0) last.cpu.toString() else "–"
-        tvHomeBenchCpu.setProgress(cpuProg(last.cpu), false)
-        tvHomeBenchGpu.valueText = if (last.gpu > 0) last.gpu.toString() else "–"
-        tvHomeBenchGpu.setProgress(gpuProg(last.gpu), false)
-        tvHomeBenchRam.valueText = if (last.ram > 0)
-            String.format(Locale("id", "ID"), "%.1f", last.ram / 1000.0) else "–"
-        tvHomeBenchRam.setProgress(ramProg(last.ram), false)
+        val cpuPct = Bench.cpuPct(last.cpu)
+        val gpuPct = Bench.gpuPct(last.gpu)
+        val ramPct = Bench.ramPct(last.ram)
+        tvHomeBenchCpu.valueText = if (last.cpu > 0) "${cpuPct.toInt()}%" else "–"
+        tvHomeBenchCpu.setProgress(cpuPct / 100f, false)
+        tvHomeBenchGpu.valueText = if (last.gpu > 0) "${gpuPct.toInt()}%" else "–"
+        tvHomeBenchGpu.setProgress(gpuPct / 100f, false)
+        tvHomeBenchRam.valueText = if (last.ram > 0) "${ramPct.toInt()}%" else "–"
+        tvHomeBenchRam.setProgress(ramPct / 100f, false)
         tvHomeBenchNote.text = "Cek terakhir: ${Bench.fmtTime(last.at)}"
     }
 
@@ -1183,13 +1183,15 @@ class MainActivity : Activity() {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 btnHomeBench.isEnabled = true
                 btnHomeBench.text = "Uji sekarang"
-                tvHomeBenchCpu.valueText = if (v.cpu > 0) v.cpu.toString() else "–"
-                tvHomeBenchCpu.setProgress(cpuProg(v.cpu), true)
-                tvHomeBenchGpu.valueText = if (v.gpu > 0) v.gpu.toString() else "–"
-                tvHomeBenchGpu.setProgress(gpuProg(v.gpu), true)
-                tvHomeBenchRam.valueText = if (v.ram > 0)
-                    String.format(Locale("id", "ID"), "%.1f", v.ram / 1000.0) else "–"
-                tvHomeBenchRam.setProgress(ramProg(v.ram), true)
+                val cpuPct = Bench.cpuPct(v.cpu)
+                val gpuPct = Bench.gpuPct(v.gpu)
+                val ramPct = Bench.ramPct(v.ram)
+                tvHomeBenchCpu.valueText = if (v.cpu > 0) "${cpuPct.toInt()}%" else "–"
+                tvHomeBenchCpu.setProgress(cpuPct / 100f, true)
+                tvHomeBenchGpu.valueText = if (v.gpu > 0) "${gpuPct.toInt()}%" else "–"
+                tvHomeBenchGpu.setProgress(gpuPct / 100f, true)
+                tvHomeBenchRam.valueText = if (v.ram > 0) "${ramPct.toInt()}%" else "–"
+                tvHomeBenchRam.setProgress(ramPct / 100f, true)
                 setDeltaBadge(tvHomeBenchCpuDelta, old?.cpu ?: 0L, v.cpu, old != null)
                 setDeltaBadge(tvHomeBenchGpuDelta, (old?.gpu ?: 0).toLong(), v.gpu.toLong(), old != null)
                 setDeltaBadge(tvHomeBenchRamDelta, old?.ram ?: 0L, v.ram, old != null)
@@ -1484,6 +1486,8 @@ class MainActivity : Activity() {
     private fun showPage(p: Int) {
         page = p
         list.visibility = if (p == 0) View.VISIBLE else View.GONE
+        fabRoot.visibility = if (p == 0) View.VISIBLE else View.GONE
+        if (p != 0) closeFab()
         listOf(R.id.pageLauncher, R.id.pageTerminal, R.id.pageAbout, R.id.pageSettings).forEachIndexed { i, id ->
             findViewById<View>(id).visibility = if (p == i + 1) View.VISIBLE else View.GONE
         }
@@ -1566,34 +1570,59 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.tvScriptsEmpty).text =
             if (items.isEmpty()) "Belum ada script di $DIR.\nSimpan profil atau modul dengan tombol di atas." else ""
         val fmt = SimpleDateFormat("dd MMM yyyy HH:mm", Locale("id"))
-        items.forEach { sc ->
-            val file = sc.path.substringAfterLast('/')
-            val title = sc.meta["Name"]?.ifBlank { null } ?: file.removeSuffix(".sh")
-            val created = sc.meta["Created"] ?: if (sc.mtime > 0) fmt.format(Date(sc.mtime * 1000)) else "-"
-            val kb = String.format(Locale.US, "%.1f KB", sc.size / 1024.0)
-            val card = newCard(title, "$file · $kb")
-            card.addView(infoRow("Author", sc.meta["Author"] ?: "-"))
-            card.addView(infoRow("Dibuat", created))
-            sc.meta["Generator"]?.let { card.addView(infoRow("Dibuat oleh", it)) }
-            sc.meta["Description"]?.takeIf { it.isNotBlank() }?.let { card.addView(infoRow("Deskripsi", it)) }
-            fun b(label: String, style: Int, click: () -> Unit) = Button(this, null, 0, style).apply {
-                text = label
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    .apply { marginEnd = dp(4); marginStart = dp(4) }
-                setOnClickListener { click() }
+        // Kelompokkan script berdasarkan kategori (profil) agar mudah dibedakan.
+        val groups = items.groupBy { (it.meta["Profile"] ?: "lainnya").lowercase() }
+            .toSortedMap()
+        groups.forEach { (cat, list) ->
+            val header = TextView(this).apply {
+                text = cat.replaceFirstChar { it.uppercase() }
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(getColor(R.color.t_on_variant))
+                setPadding(0, dp(12), 0, dp(4))
             }
-            card.addView(LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(0, dp(8), 0, 0)
-                addView(b("Jalankan", R.style.Tweak_Button_Filled) {
-                    if (gate()) {
-                        if (safePath(sc.path)) runLive(scriptCmd(sc.path)) else toast("Nama file tidak aman")
-                    }
+            box.addView(header)
+            list.sortedByDescending { it.mtime }.forEach { sc ->
+                val file = sc.path.substringAfterLast('/')
+                val title = sc.meta["Name"]?.ifBlank { null } ?: file.removeSuffix(".sh")
+                val created = sc.meta["Created"] ?: if (sc.mtime > 0) fmt.format(Date(sc.mtime * 1000)) else "-"
+                val kb = String.format(Locale.US, "%.1f KB", sc.size / 1024.0)
+                val card = newCard(title, "$file · $kb")
+                card.addView(infoRow("Author", sc.meta["Author"] ?: "-"))
+                card.addView(infoRow("Dibuat", created))
+                sc.meta["Generator"]?.let { card.addView(infoRow("Dibuat oleh", it)) }
+                sc.meta["Description"]?.takeIf { it.isNotBlank() }?.let { card.addView(infoRow("Deskripsi", it)) }
+                fun b(label: String, style: Int, click: () -> Unit) = Button(this, null, 0, style).apply {
+                    text = label
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                        .apply { marginEnd = dp(4); marginStart = dp(4) }
+                    setOnClickListener { click() }
+                }
+                card.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(0, dp(8), 0, 0)
+                    addView(b("Jalankan", R.style.Tweak_Button_Filled) {
+                        val prof = sc.meta["Profile"]?.lowercase()
+                        val active = when (profile) { Native.GAMING -> "gaming"; Native.DAILY -> "daily"; else -> "standard" }
+                        if (prof != null && prof != active && prof in listOf("gaming", "daily", "standard")) {
+                            AlertDialog.Builder(this@MainActivity)
+                                .setTitle("Konflik profil")
+                                .setMessage("Script ini untuk profil $prof, sedangkan profil aktif $active.\n\nJalankan tetap? Perubahan bisa saling menimpa.")
+                                .setNegativeButton("Batal", null)
+                                .setPositiveButton("Jalankan") { _, _ ->
+                                    if (gate()) {
+                                        if (safePath(sc.path)) runLive(scriptCmd(sc.path)) else toast("Nama file tidak aman")
+                                    }
+                                }.show()
+                        } else if (gate()) {
+                            if (safePath(sc.path)) runLive(scriptCmd(sc.path)) else toast("Nama file tidak aman")
+                        }
+                    })
+                    addView(b("Lihat", R.style.Tweak_Button_Tonal) { viewScript(sc.path) })
+                    addView(b("Hapus", R.style.Tweak_Button_Tonal) { confirmDelete(sc.path, title) })
                 })
-                addView(b("Lihat", R.style.Tweak_Button_Tonal) { viewScript(sc.path) })
-                addView(b("Hapus", R.style.Tweak_Button_Tonal) { confirmDelete(sc.path, title) })
-            })
-            box.addView(card)
+                box.addView(card)
+            }
         }
     }
 
@@ -1890,7 +1919,8 @@ class MainActivity : Activity() {
         val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "?" }
         val now = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
         val author = prefs.getString("author", "").orEmpty().ifBlank { "udyneos" }
+        val prof = when (currentProfile()) { Native.GAMING -> "gaming"; Native.DAILY -> "daily"; else -> "standard" }
         return "#!/system/bin/sh\n# Name: $name\n# Author: $author\n# Created: $now\n" +
-            "# Generator: Tweak Tuner $ver\n# Description: $desc\n"
+            "# Profile: $prof\n# Generator: Tweak Tuner $ver\n# Description: $desc\n"
     }
 }

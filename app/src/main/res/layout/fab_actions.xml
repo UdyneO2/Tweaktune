@@ -20,8 +20,9 @@
         android:id="@+id/fabPanel"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom|center_horizontal"
+        android:layout_gravity="bottom|end"
         android:layout_marginBottom="164dp"
+        android:layout_marginEnd="16dp"
         android:clipChildren="false"
         android:clipToPadding="false"
         android:gravity="end"
@@ -321,8 +322,9 @@
         android:id="@+id/fabRoot"
         android:layout_width="52dp"
         android:layout_height="52dp"
-        android:layout_gravity="bottom|center_horizontal"
+        android:layout_gravity="bottom|end"
         android:layout_marginBottom="100dp"
+        android:layout_marginEnd="16dp"
         android:clickable="true"
         android:clipChildren="false"
         android:clipToPadding="false"
@@ -350,7 +352,7 @@
                 android:layout_height="24dp"
                 android:layout_gravity="center"
                 android:importantForAccessibility="no"
-                android:src="@drawable/ic_add"
+                android:src="@drawable/ic_bolt"
                 android:tint="@color/fab_icon"/>
         </FrameLayout>
     </FrameLayout>

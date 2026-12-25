@@ -134,9 +134,9 @@ class SetupActivity : Activity() {
             tvBenchNote.text = "Belum ada hasil"
             return
         }
-        tvBenchCpu.text = "CPU  ${Bench.fmtCpu(last.cpu)}"
-        tvBenchGpu.text = "GPU  ${Bench.fmtGpu(last.gpu)}"
-        tvBenchRam.text = "RAM  ${Bench.fmtRam(last.ram)}"
+        tvBenchCpu.text = "CPU  ${Bench.cpuPct(last.cpu).toInt()}%"
+        tvBenchGpu.text = "GPU  ${Bench.gpuPct(last.gpu).toInt()}%"
+        tvBenchRam.text = "RAM  ${Bench.ramPct(last.ram).toInt()}%"
         tvBenchNote.text = "Cek terakhir: ${Bench.fmtTime(last.at)}"
     }
 
@@ -154,9 +154,9 @@ class SetupActivity : Activity() {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 btnBench.isEnabled = true
                 btnBench.text = "Uji sekarang"
-                tvBenchCpu.text = "CPU  ${Bench.fmtCpu(v.cpu)}  ${cmp.cpu}"
-                tvBenchGpu.text = "GPU  ${Bench.fmtGpu(v.gpu)}  ${cmp.gpu}"
-                tvBenchRam.text = "RAM  ${Bench.fmtRam(v.ram)}  ${cmp.ram}"
+                tvBenchCpu.text = "CPU  ${Bench.cpuPct(v.cpu).toInt()}%  ${cmp.cpu}"
+                tvBenchGpu.text = "GPU  ${Bench.gpuPct(v.gpu).toInt()}%  ${cmp.gpu}"
+                tvBenchRam.text = "RAM  ${Bench.ramPct(v.ram).toInt()}%  ${cmp.ram}"
                 tvBenchNote.text = "Cek terakhir: ${Bench.fmtTime(cmp.at)}"
             }
         }.start()
