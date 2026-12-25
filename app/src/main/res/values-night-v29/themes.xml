@@ -1,7 +1,5 @@
 <resources>
-    <style name="Theme.Tweak" parent="android:Theme.DeviceDefault.DayNight">
-        <item name="android:windowActionBar">false</item>
-        <item name="android:windowNoTitle">true</item>
+    <style name="Theme.Tweak" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/t_surface</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

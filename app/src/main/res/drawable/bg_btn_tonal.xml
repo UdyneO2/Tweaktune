@@ -3,7 +3,7 @@
     <item>
         <shape>
             <solid android:color="@color/t_container"/>
-            <corners android:radius="100dp"/>
+            <corners android:radius="0dp"/>
         </shape>
     </item>
 </ripple>

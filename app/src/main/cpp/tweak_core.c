@@ -1,9 +1,11 @@
+#define _POSIX_C_SOURCE 200809L
 #include "tweak_core.h"
 #include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define N(a) (sizeof(a) / sizeof((a)[0]))
 #define BK_DIR "/data/local/tmp/"
@@ -21,6 +23,7 @@ static const Module MODS[] = {
     {TC_M_DISPLAY,  "display",  "Display"},
     {TC_M_WM,       "wm",       "Ukuran layar & DPI"},
     {TC_M_RENDERER, "renderer", "Renderer per game"},
+    {TC_M_ANIM,     "anim",     "Animasi / UI"},
 };
 
 static const char *const RD_NAME[TC_R_COUNT] = {"default", "native", "angle", "gamedriver", "prerelease"};
@@ -79,6 +82,17 @@ static const Tweak M_DISPLAY[] = {
     {"display_manager", "com.android.server.display.feature.flags.idle_screen_refresh_rate_timeout", "false"},
 };
 
+/* ───────────── ANIMASI / UI ───────────── */
+static const Tweak M_ANIM[] = {
+    {"@settings", "window_animation_scale", "0.5"},
+    {"@settings", "transition_animation_scale", "0.5"},
+    {"@settings", "animator_duration_scale", "0.5"},
+    {"@settings", "always_finish_activities", "0"},
+};
+static const Section ANIM[] = {
+    {"Animasi / UI", M_ANIM, N(M_ANIM)},
+};
+
 /* ───────────── DAILY (modul tweak) ───────────── */
 static const Tweak D_POWER[] = {
     {"backstage_power", "com.android.server.job.batch_active_bucket_jobs", "true"},
@@ -115,15 +129,16 @@ static const Section DAILY[] = {
  * memakan stdin (penyebab loop reset berhenti setelah baris pertama). */
 static const char PRE[] =
     "#!/system/bin/sh\n"
+    "fail=0\n"
     "bk() { grep -q \"^$1 $2 \" \"$BK\" || echo \"$1 $2 $3\" >> \"$BK\"; }\n"
     "dput() { old=$(device_config get \"$1\" \"$2\" 2>/dev/null </dev/null); bk \"$1\" \"$2\" \"${old:-null}\"; "
-    "if device_config put \"$1\" \"$2\" \"$3\" >/dev/null 2>&1 </dev/null; then echo \"OK  $1/$2\"; else echo \"GAGAL $1/$2\"; fi; }\n"
+    "if device_config put \"$1\" \"$2\" \"$3\" >/dev/null 2>&1 </dev/null; then echo \"OK  $1/$2\"; else echo \"GAGAL $1/$2\"; fail=1; fi; }\n"
     "sput() { case \"$1\" in global) n=@settings;; *) n=@$1;; esac; "
     "old=$(settings get \"$1\" \"$2\" 2>/dev/null </dev/null); bk \"$n\" \"$2\" \"${old:-null}\"; "
-    "if settings put \"$1\" \"$2\" \"$3\" >/dev/null 2>&1 </dev/null; then echo \"OK  $1/$2\"; else echo \"GAGAL $1/$2\"; fi; }\n"
+    "if settings put \"$1\" \"$2\" \"$3\" >/dev/null 2>&1 </dev/null; then echo \"OK  $1/$2\"; else echo \"GAGAL $1/$2\"; fail=1; fi; }\n"
     "sdel() { case \"$1\" in global) n=@settings;; *) n=@$1;; esac; "
     "old=$(settings get \"$1\" \"$2\" 2>/dev/null </dev/null); [ \"${old:-null}\" = null ] && return 0; bk \"$n\" \"$2\" \"$old\"; "
-    "if settings delete \"$1\" \"$2\" >/dev/null 2>&1 </dev/null; then echo \"DEL $1/$2\"; else echo \"GAGAL $1/$2\"; fi; }\n";
+    "if settings delete \"$1\" \"$2\" >/dev/null 2>&1 </dev/null; then echo \"DEL $1/$2\"; else echo \"GAGAL $1/$2\"; fail=1; fi; }\n";
 
 static const char RV[] =
     "rv() {\n"
@@ -292,7 +307,7 @@ static const char STATUS[] =
     "#!/system/bin/sh\n"
     "D=/data/local/tmp\n"
     "any=0\n"
-    "for x in tweak overlay fps display wm renderer; do\n"
+    "for x in tweak overlay fps display wm renderer anim; do\n"
     "  if [ -s \"$D/tweak_tuner.$x.bak\" ]; then echo \"MOD $x=1\"; any=1; else echo \"MOD $x=0\"; fi\n"
     "done\n"
     "[ -s \"$D/tweak_tuner.bak\" ] && any=1\n"
@@ -337,7 +352,7 @@ unsigned tc_module_from_name(const char *s) {
 }
 
 unsigned tc_default_modules(TcProfile p) {
-    return p == TC_PROFILE_DAILY ? (TC_M_TWEAK | TC_M_WM) : TC_M_ALL;
+    return p == TC_PROFILE_DAILY ? (TC_M_TWEAK | TC_M_WM | TC_M_ANIM) : TC_M_ALL;
 }
 
 static unsigned eff_mask(const TcConfig *c) {
@@ -396,7 +411,7 @@ int tc_validate(const TcConfig *c, char *err, size_t ecap) {
     m = eff_mask(c);
     if ((m & (TC_M_OVERLAY | TC_M_FPS)) && (c->fps < 30 || c->fps > 240)) { seterr(err, ecap, "FPS harus 30-240"); return -1; }
     if ((m & TC_M_OVERLAY) && !(c->scale >= 0.30 && c->scale <= 1.00)) { seterr(err, ecap, "Skala harus 0.30-1.00"); return -1; }
-    if (m & (TC_M_OVERLAY | TC_M_RENDERER)) {
+    if (m & (TC_M_OVERLAY | TC_M_FPS | TC_M_RENDERER)) {
         const char *s = c->games ? c->games : "";
         char tok[256];
         int count = 0;
@@ -420,6 +435,12 @@ int tc_validate(const TcConfig *c, char *err, size_t ecap) {
         if ((c->wm_w == 0) != (c->wm_h == 0)) { seterr(err, ecap, "Ukuran layar harus lengkap (WxH)"); return -1; }
         if (c->wm_w && (c->wm_w < 320 || c->wm_w > 4400 || c->wm_h < 320 || c->wm_h > 4400)) { seterr(err, ecap, "Ukuran layar 320-4400"); return -1; }
         if (c->density && (c->density < 120 || c->density > 800)) { seterr(err, ecap, "DPI harus 120-800"); return -1; }
+        if (c->wm_w && c->wm_h) {       /* tolak nilai ekstrem yang bisa mengunci layar */
+            int mn = c->wm_w < c->wm_h ? c->wm_w : c->wm_h;
+            int mx = c->wm_w > c->wm_h ? c->wm_w : c->wm_h;
+            if (mx > mn * 3) { seterr(err, ecap, "Rasio ukuran layar terlalu ekstrem"); return -1; }
+            if (c->density && mn * 160 < c->density * 320) { seterr(err, ecap, "Ukuran terlalu kecil untuk DPI itu"); return -1; }
+        }
     }
     return 0;
 }
@@ -488,34 +509,82 @@ static void emit_flat(Buf *b, const Tweak *t, size_t n) {
 
 static void mod_begin(Buf *b, const Module *m, int sync) {
     bf(b, "\necho \"== %s ==\"\nBK=" BK_DIR "tweak_tuner.%s.bak\n[ -f \"$BK\" ] || : > \"$BK\"\n", m->label, m->name);
-    if (sync) bf(b, "device_config set_sync_disabled_for_tests persistent\n");
+    if (sync) bf(b, "device_config set_sync_disabled_for_tests persistent >/dev/null 2>&1 || { echo \"GAGAL sync\"; fail=1; }\n");
 }
 
 static void emit_overlay(Buf *b, const TcConfig *c) {
     char tok[256];
     const char *s;
     int fps_bat = c->fps < 60 ? c->fps : 60, any = 0;
-    for (s = c->games ? c->games : ""; (s = next_pkg(s, tok, sizeof tok)) != NULL; any = 1)
+    for (s = c->games ? c->games : ""; (s = next_pkg(s, tok, sizeof tok)) != NULL;) any = 1;
+    if (!any) { bf(b, "echo \"(tidak ada game dipilih)\"\n"); return; }
+    bf(b, "device_config set_sync_disabled_for_tests persistent >/dev/null 2>&1 || { echo \"GAGAL sync\"; fail=1; }\n");
+    for (s = c->games ? c->games : ""; (s = next_pkg(s, tok, sizeof tok)) != NULL;)
         bf(b, "dput 'game_overlay' '%s' 'mode=2,downscaleFactor=%.2f,fps=%d:mode=3,downscaleFactor=%.2f,fps=%d'\n",
            tok, c->scale, c->fps, c->scale, fps_bat);
-    if (!any) { bf(b, "echo \"(tidak ada game dipilih)\"\n"); return; }
     bf(b, "sleep 1\n");
-    for (s = c->games; (s = next_pkg(s, tok, sizeof tok)) != NULL;)
-        bf(b, "bk @game '%s' set\ncmd game set --mode performance --fps %d '%s' </dev/null >/dev/null 2>&1 && echo \"MODE perf %s\"\n",
-           tok, c->fps, tok, tok);
+    for (s = c->games ? c->games : ""; (s = next_pkg(s, tok, sizeof tok)) != NULL;)
+        bf(b, "bk @game '%s' set\n"
+               "if cmd game set --mode performance --fps %d '%s' </dev/null >/dev/null 2>&1; then echo \"MODE perf %s\"; "
+               "else echo \"GAGAL game %s\"; fail=1; fi\n",
+           tok, c->fps, tok, tok, tok);
 }
 
+/* Kunci FPS per game terpilih: mode performa + batas FPS lewat cmd game. */
 static void emit_fps(Buf *b, const TcConfig *c) {
-    bf(b, "dput 'surfaceflinger' 'game_default_frame_rate_override' '%d'\n", c->fps);
-    bf(b, "dput 'surfaceflinger' 'refresh_rate' '%d'\n", c->fps);
-    bf(b, "sput system 'peak_refresh_rate' '%d.0'\n", c->fps);
-    bf(b, "sput system 'min_refresh_rate' '%d.0'\n", c->fps);
+    char tok[256];
+    const char *s;
+    int any = 0;
+    for (s = c->games ? c->games : ""; (s = next_pkg(s, tok, sizeof tok)) != NULL;) any = 1;
+    if (!any) { bf(b, "echo \"(tidak ada game dipilih)\"\n"); return; }
+    for (s = c->games ? c->games : ""; (s = next_pkg(s, tok, sizeof tok)) != NULL;)
+        bf(b, "bk @game '%s' reset\n"
+               "if cmd game set --mode performance --fps %d '%s' </dev/null >/dev/null 2>&1; then echo \"FPS %d %s\"; "
+               "else echo \"GAGAL fps %s\"; fail=1; fi\n",
+           tok, c->fps, tok, c->fps, tok, tok);
 }
 
 static void emit_wm(Buf *b, const TcConfig *c) {
     if (!c->wm_w && !c->density) { bf(b, "echo \"(ukuran/DPI tidak diisi)\"\n"); return; }
-    if (c->wm_w) bf(b, "bk @wm size reset\nwm size %dx%d </dev/null\n", c->wm_w, c->wm_h);
-    if (c->density) bf(b, "bk @wm density reset\nwm density %d </dev/null\n", c->density);
+    if (c->wm_w)
+        bf(b, "bk @wm size reset\nif wm size %dx%d </dev/null >/dev/null 2>&1; then echo \"OK  wm size\"; "
+               "else echo \"GAGAL wm size\"; fail=1; fi\n", c->wm_w, c->wm_h);
+    if (c->density)
+        bf(b, "bk @wm density reset\nif wm density %d </dev/null >/dev/null 2>&1; then echo \"OK  wm density\"; "
+               "else echo \"GAGAL wm density\"; fail=1; fi\n", c->density);
+    /* wm bisa berhasil tapi membuat layar tidak terpakai. Periksa nilai efektif
+     * terhadap layar fisik dan batas dp minimum, lalu reset segera jika ekstrem. */
+    bf(b,
+       "ws=$(wm size </dev/null 2>/dev/null)\n"
+       "wd=$(wm density </dev/null 2>/dev/null)\n"
+       "pw=$(echo \"$ws\" | sed -n 's/^Physical size: *\\([0-9]*\\)x\\([0-9]*\\).*/\\1/p' | head -n1)\n"
+       "ph=$(echo \"$ws\" | sed -n 's/^Physical size: *\\([0-9]*\\)x\\([0-9]*\\).*/\\2/p' | head -n1)\n"
+       "ow=$(echo \"$ws\" | sed -n 's/^Override size: *\\([0-9]*\\)x\\([0-9]*\\).*/\\1/p' | head -n1)\n"
+       "oh=$(echo \"$ws\" | sed -n 's/^Override size: *\\([0-9]*\\)x\\([0-9]*\\).*/\\2/p' | head -n1)\n"
+       "[ -n \"$ow\" ] && [ -n \"$oh\" ] || { ow=$pw; oh=$ph; }\n"
+       "pd=$(echo \"$wd\" | sed -n 's/^Physical density: *\\([0-9]*\\).*/\\1/p' | head -n1)\n"
+       "od=$(echo \"$wd\" | sed -n 's/^Override density: *\\([0-9]*\\).*/\\1/p' | head -n1)\n"
+       "[ -n \"$od\" ] || od=$pd\n"
+       "bad=\"\"\n"
+       "[ -n \"$ow\" ] && [ -n \"$oh\" ] && [ -n \"$od\" ] || bad=\"nilai layar tidak terbaca\"\n"
+       "if [ -z \"$bad\" ]; then\n"
+       "  mn=$ow; [ \"$oh\" -lt \"$mn\" ] && mn=$oh\n"
+       "  [ $((mn * 160)) -ge $((od * 320)) ] || bad=\"layar terlalu sempit untuk DPI $od\"\n"
+       "  if [ -n \"$pw\" ] && [ -n \"$ph\" ] && [ -n \"$pd\" ]; then\n"
+       "    [ $((ow * 100)) -ge $((pw * 60)) ] && [ $((ow * 100)) -le $((pw * 150)) ] || bad=\"lebar layar terlalu ekstrem\"\n"
+       "    [ $((oh * 100)) -ge $((ph * 60)) ] && [ $((oh * 100)) -le $((ph * 150)) ] || bad=\"tinggi layar terlalu ekstrem\"\n"
+       "    [ $((od * 100)) -ge $((pd * 60)) ] && [ $((od * 100)) -le $((pd * 140)) ] || bad=\"DPI terlalu ekstrem\"\n"
+       "  fi\n"
+       "fi\n"
+       "if [ -n \"$bad\" ]; then echo \"GAGAL wm: $bad. Ukuran/DPI dikembalikan.\"; "
+       "wm size reset </dev/null >/dev/null 2>&1; wm density reset </dev/null >/dev/null 2>&1; fail=1; "
+       "else rm -f /data/local/tmp/tt_wm.keep /data/local/tmp/tt_wm.restored; "
+       "[ -f /data/local/tmp/tt_wm.timer ] && kill \"$(cat /data/local/tmp/tt_wm.timer)\" 2>/dev/null; "
+       "rm -f /data/local/tmp/tt_wm.timer; "
+       "( sleep 15; if [ ! -f /data/local/tmp/tt_wm.keep ] && [ -s /data/local/tmp/tweak_tuner.wm.bak ]; then "
+       "wm size reset </dev/null >/dev/null 2>&1; wm density reset </dev/null >/dev/null 2>&1; "
+       "echo done > /data/local/tmp/tt_wm.restored; fi ) >/dev/null 2>&1 </dev/null & "
+       "echo $! > /data/local/tmp/tt_wm.timer; fi\n");
 }
 
 static void emit_renderer(Buf *b, const TcConfig *c) {
@@ -543,12 +612,13 @@ int tc_build_revert(unsigned modules, char *out, size_t cap) {
     for (i = 0; i < N(MODS); i++)
         if (m & MODS[i].bit) bf(&b, "rv \"" BK_DIR "tweak_tuner.%s.bak\" \"%s\"\n", MODS[i].name, MODS[i].label);
     if (!modules) bf(&b, "rv \"" BK_LEGACY "\" \"Backup lama (v1.5)\" q\nrm -f " BK_PROFILE "\n");
-    bf(&b, "if cat " BK_DIR "tweak_tuner*.bak 2>/dev/null | grep -q '^[^@]'; then echo \"Masih ada tweak aktif dari modul lain\"; "
-           "else device_config set_sync_disabled_for_tests none; fi\n"
-           "%s"
-           "echo \"Selesai. Reboot bila perlu.\n@mnrdnn\"\n",
-       modules ? "ls " BK_DIR "tweak_tuner*.bak >/dev/null 2>&1 || rm -f " BK_DIR "tweak_tuner.profile\n"
-               : "rm -f " BK_DIR "tweak_tuner.profile\n");     /* reset semua = kembali ke Standar */
+    if (modules)     /* reset sebagian: hapus penanda hanya jika tak ada tweak aktif tersisa */
+        bf(&b, "if cat " BK_DIR "tweak_tuner*.bak 2>/dev/null | grep -q '^[^@]'; then echo \"Masih ada tweak aktif dari modul lain\"; "
+               "else device_config set_sync_disabled_for_tests none; rm -f " BK_PROFILE "; fi\n");
+    else
+        bf(&b, "if cat " BK_DIR "tweak_tuner*.bak 2>/dev/null | grep -q '^[^@]'; then echo \"Masih ada tweak aktif dari modul lain\"; "
+               "else device_config set_sync_disabled_for_tests none; fi\n");
+    bf(&b, "echo \"Selesai. Reboot bila perlu.\n@mnrdnn\"\n");
     return b.over ? -1 : 0;
 }
 
@@ -573,18 +643,21 @@ int tc_build_apply(const TcConfig *c, char *out, size_t cap, char *err, size_t e
             if (c->profile == TC_PROFILE_GAMING) emit_sections(&b, GAMING, N(GAMING));
             else emit_sections(&b, DAILY, N(DAILY));
             break;
-        case TC_M_OVERLAY:  mod_begin(&b, &MODS[i], 1); emit_overlay(&b, c); break;
+        case TC_M_OVERLAY:  mod_begin(&b, &MODS[i], 0); emit_overlay(&b, c); break;
         case TC_M_FPS:      mod_begin(&b, &MODS[i], 1); emit_fps(&b, c); break;
         case TC_M_DISPLAY:  mod_begin(&b, &MODS[i], 1); emit_flat(&b, M_DISPLAY, N(M_DISPLAY)); break;
+        case TC_M_ANIM:     mod_begin(&b, &MODS[i], 0); emit_sections(&b, ANIM, N(ANIM)); break;
         case TC_M_WM:       mod_begin(&b, &MODS[i], 0); emit_wm(&b, c); break;
         case TC_M_RENDERER: mod_begin(&b, &MODS[i], 0); emit_renderer(&b, c); break;
         }
     }
-    if (!c->modules)        /* penanda profil aktif hanya saat preset penuh diterapkan */
-        bf(&b, "\necho %s > " BK_PROFILE "\n", c->profile == TC_PROFILE_DAILY ? "daily" : "gaming");
-    if (!c->modules)       /* profil penuh = profil aktif; per-modul tidak mengubah penanda */
-        bf(&b, "echo %s > " BK_DIR "tweak_tuner.profile\n", c->profile == TC_PROFILE_GAMING ? "gaming" : "daily");
-    bf(&b, "\necho \"Selesai. Jangan Reboot.\n@mnrdnn\"\n");
+    if (!c->modules)        /* profil penuh: penanda hanya ditulis jika semua perintah berhasil */
+        bf(&b, "\nif [ \"$fail\" = 0 ]; then echo %s > " BK_PROFILE "; echo \"Selesai. Jangan Reboot.\n@mnrdnn\"; "
+               "else echo \"GAGAL: sebagian tweak gagal. Semua dikembalikan.\"; exit 1; fi\n",
+           c->profile == TC_PROFILE_DAILY ? "daily" : "gaming");
+    else
+        bf(&b, "\nif [ \"$fail\" = 0 ]; then echo \"Selesai. Jangan Reboot.\n@mnrdnn\"; "
+               "else echo \"GAGAL: sebagian tweak gagal.\"; exit 1; fi\n");
     if (b.over) { seterr(err, ecap, "Output melebihi buffer"); return -1; }
     return 0;
 }
@@ -625,12 +698,65 @@ unsigned tc_parse_renderers(const char *o) {
 }
 
 
+/* ───────────── Benchmark CPU / RAM ───────────── */
+long long tc_bench_cpu(void) {
+    const unsigned n = 4000000u;
+    double best = 0.0;
+    volatile unsigned sink = 0;
+    int r;
+    struct timespec t0, t1;
+    for (r = 0; r < 3; r++) {
+        unsigned x = 0x9e3779b9u ^ (unsigned)r, i;
+        double s;
+        clock_gettime(CLOCK_MONOTONIC, &t0);
+        for (i = 0; i < n; i++) {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            x = x * 2654435761u + i;
+        }
+        clock_gettime(CLOCK_MONOTONIC, &t1);
+        sink ^= x;
+        s = (double)(t1.tv_sec - t0.tv_sec) + (double)(t1.tv_nsec - t0.tv_nsec) / 1e9;
+        if (s <= 0) s = 1e-6;
+        if (best == 0 || s < best) best = s;
+    }
+    (void)sink;
+    return (long long)((double)n / best / 100000.0);   /* skor: 100 ribu operasi/detik */
+}
+
+long long tc_bench_ram(void) {
+    const size_t sz = 8u << 20;
+    const int passes = 6;
+    unsigned char *a = malloc(sz), *b = malloc(sz);
+    volatile unsigned char sink = 0;
+    struct timespec t0, t1;
+    double s;
+    int i;
+    if (!a || !b) { free(a); free(b); return 0; }
+    memset(a, 1, sz);
+    memset(b, 2, sz);
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (i = 0; i < passes; i++) {
+        memcpy(b, a, sz);
+        memcpy(a, b, sz);
+    }
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    sink ^= a[0] ^ b[sz - 1];
+    (void)sink;
+    s = (double)(t1.tv_sec - t0.tv_sec) + (double)(t1.tv_nsec - t0.tv_nsec) / 1e9;
+    free(a);
+    free(b);
+    if (s <= 0) s = 1e-6;
+    return (long long)(((double)sz * 2.0 * passes) / s / 1e6);   /* MB/s */
+}
+
 /* ───────────── CLI (dipakai tweak_cli dan halaman Terminal) ───────────── */
 #define TC_VERSION "1.9"
 
 static const char HELP[] =
     "tweakcore " TC_VERSION " - perintah:\n"
-    "  apply gaming|daily|standard [--modules tweak,overlay,fps,display,wm,renderer]\n"
+    "  apply gaming|daily|standard [--modules tweak,overlay,fps,display,wm,renderer,anim]\n"
     "        [--fps N] [--scale X] [--games a.b,c.d] [--renderer a.b=angle,c.d=native]\n"
     "        [--size WxH] [--dpi N] [--angle] [--dry]\n"
     "  revert [modul,modul] [--dry]   kembalikan dari backup (kosong = semua)\n"

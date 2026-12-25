@@ -15,9 +15,20 @@ sebagai uid shell lewat Shizuku UserService.
 
 
 ## Build APK
+### Lewat GitHub Actions (tanpa Android Studio)
+Setiap push dan setiap run manual membangun APK debug lewat workflow **Build APK** (`.github/workflows/compile.yml`).
+1. Buka tab **Actions** di repo GitHub, pilih workflow **Build APK**.
+2. Klik run terbaru (atau **Run workflow** untuk mulai manual).
+3. Tunggu sampai selesai, lalu unduh artifact **tweaktuner-debug-apk** di bagian bawah halaman run. Isinya `app-debug.apk`.
+4. Pasang APK, jalankan Shizuku, buka Tweak Tuner, beri izin. Untuk FPS counter, izinkan juga "Tampil di atas aplikasi lain".
+
+### Lewat Android Studio
 1. Android Studio (Koala+) -> Open folder ini -> pasang NDK + CMake 3.22.1 -> Sync.
 2. Build > Build APK(s) (atau `gradle assembleDebug`).
 3. Pasang APK, jalankan Shizuku, buka Tweak Tuner, beri izin. Untuk FPS counter, izinkan juga "Tampil di atas aplikasi lain".
+
+### Rilis
+Workflow **Release** (`.github/workflows/build.yml`) membangun APK release dan membuat GitHub Release saat tag `v*` di-push atau dijalankan manual. Workflow ini butuh secret berikut:
 
 | Secret | Isi |
 | --- | --- |

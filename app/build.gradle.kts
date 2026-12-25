@@ -4,8 +4,9 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
-val ksPath: String? = System.getenv("KEYSTORE") ?: (findProperty("KEYSTORE") as String?)
-fun secret(name: String): String? = System.getenv(name) ?: (findProperty(name) as String?)
+// Versi bisa di-override dari CI: -PversionName=2.0 -PversionCode=20
+val vName = (project.findProperty("versionName") as String?) ?: "2.0"
+val vCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 20
 
 android {
     namespace = "com.tweak.tuner"
@@ -37,8 +38,8 @@ android {
         applicationId = "com.tweak.tuner"
         minSdk = 27
         targetSdk = 34
-        versionCode = 18
-        versionName = "1.9"
+        versionCode = vCode
+        versionName = vName
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     buildFeatures { aidl = true }

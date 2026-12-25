@@ -94,6 +94,18 @@ Java_com_tweak_tuner_Native_parseRenderers(JNIEnv *env, jclass cls, jstring out)
     return (jint)m;
 }
 
+JNIEXPORT jlong JNICALL
+Java_com_tweak_tuner_Native_benchCpu(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    return (jlong)tc_bench_cpu();
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_tweak_tuner_Native_benchRam(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    return (jlong)tc_bench_ram();
+}
+
 JNIEXPORT jstring JNICALL
 Java_com_tweak_tuner_Native_lastError(JNIEnv *env, jclass cls) {
     (void)cls;

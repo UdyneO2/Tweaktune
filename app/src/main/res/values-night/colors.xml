@@ -1,14 +1,25 @@
 <resources>
-    <color name="t_surface">#0B0B0C</color>
-    <color name="t_card">#1C1C1E</color>
+    <!-- Tema gelap: Minimalism & Swiss (monokrom) -->
+    <color name="t_surface">#121212</color>
+    <color name="t_card">#1E1E1E</color>
     <color name="t_on_surface">#FFFFFF</color>
-    <color name="t_on_variant">#9A9A9F</color>
-    <color name="t_outline">#3A3A3C</color>
-    <color name="t_primary">#C6F135</color>
-    <color name="t_on_primary">#0B0B0C</color>
-    <color name="t_container">#2A2A2D</color>
+    <color name="t_on_variant">#A6A6A6</color>
+    <color name="t_outline">#333333</color>
+    <color name="t_primary">#FFFFFF</color>
+    <color name="t_on_primary">#000000</color>
+    <color name="t_container">#2A2A2A</color>
     <color name="t_on_container">#FFFFFF</color>
-    <color name="t_ok">#C6F135</color>
-    <color name="t_on_ok">#0B0B0C</color>
-    <color name="t_accent_text">#C6F135</color>
+    <color name="t_ok">#81C784</color>
+    <color name="t_on_ok">#000000</color>
+    <color name="t_accent_text">#FFFFFF</color>
+    <color name="fab_peach">#FFFFFF</color>
+    <color name="fab_icon">#000000</color>
+    <color name="fab_panel">#1E1E1E</color>
+    <color name="fab_btn">#2A2A2A</color>
+    <color name="fab_on_brown">#FFFFFF</color>
+    <color name="fab_scrim">#B3000000</color>
+    <color name="bench_up">#81C784</color>
+    <color name="bench_down">#EF9A9A</color>
+    <color name="bench_neutral">#A6A6A6</color>
+    <color name="bench_ram">#A6A6A6</color>
 </resources>

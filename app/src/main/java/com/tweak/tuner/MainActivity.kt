@@ -1,7 +1,13 @@
 package com.tweak.tuner
 
 import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.view.MotionEvent
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
@@ -25,23 +31,17 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.text.Editable
-import android.text.SpannableString
 import android.text.TextWatcher
-import android.text.style.ForegroundColorSpan
-import android.text.style.RelativeSizeSpan
-import android.text.style.StyleSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
-import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -82,6 +82,31 @@ class MainActivity : Activity() {
     private lateinit var etSize: EditText
     private lateinit var etDpi: EditText
     private lateinit var llModules: LinearLayout
+    private lateinit var tvHomeBenchCpu: GaugeView
+    private lateinit var tvHomeBenchGpu: GaugeView
+    private lateinit var tvHomeBenchRam: GaugeView
+    private lateinit var tvHomeBenchCpuDelta: TextView
+    private lateinit var tvHomeBenchGpuDelta: TextView
+    private lateinit var tvHomeBenchRamDelta: TextView
+    private lateinit var tvHomeBenchNote: TextView
+    private lateinit var btnHomeBench: Button
+    private lateinit var tvUpdateState: TextView
+    private lateinit var btnCheckUpdate: Button
+    private lateinit var navBar: View
+    private lateinit var fabRoot: View
+    private lateinit var fabPanel: View
+    private lateinit var fabScrim: View
+    private lateinit var fabPulse: View
+    private lateinit var fabIcon: View
+    private lateinit var fabApplyGames: View
+    private lateinit var fabQuickFps: View
+    private lateinit var fabQuickOverlay: View
+    private lateinit var fabQuickTweak: View
+    private lateinit var fabQuickDisplay: View
+    private lateinit var fabQuickSize: View
+    private lateinit var fabResetAll: View
+    private var fabOpen = false
+    private var fabPulseAnim: ObjectAnimator? = null
     private var llRend: LinearLayout? = null
     private lateinit var swAll: Switch
     private lateinit var adapter: GameAdapter
@@ -210,8 +235,51 @@ class MainActivity : Activity() {
         etSize = header.findViewById(R.id.etSize)
         etDpi = header.findViewById(R.id.etDpi)
         header.findViewById<View>(R.id.cardProfile).setOnClickListener { showProfileDialog() }
+        // Aksi cepat: FAB + panel speed dial (fungsi sama seperti kartu lama)
+        navBar = findViewById(R.id.navBar)
+        fabRoot = findViewById(R.id.fabRoot)
+        fabPanel = findViewById(R.id.fabPanel)
+        fabScrim = findViewById(R.id.fabScrim)
+        fabPulse = findViewById(R.id.fabPulse)
+        fabIcon = findViewById(R.id.fabIcon)
+        fabApplyGames = findViewById(R.id.fabApplyGames)
+        fabQuickFps = findViewById(R.id.fabQuickFps)
+        fabQuickOverlay = findViewById(R.id.fabQuickOverlay)
+        fabQuickTweak = findViewById(R.id.fabQuickTweak)
+        fabQuickDisplay = findViewById(R.id.fabQuickDisplay)
+        fabQuickSize = findViewById(R.id.fabQuickSize)
+        fabResetAll = findViewById(R.id.fabResetAll)
+        fabRoot.setOnClickListener { toggleFab() }
+        fabScrim.setOnClickListener { closeFab() }
+        fabApplyGames.setOnClickListener { fabAction { applyGames() } }
+        fabQuickFps.setOnClickListener { fabAction { applyForGames(Native.M_FPS) } }
+        fabQuickOverlay.setOnClickListener { fabAction { applyForGames(Native.M_OVERLAY) } }
+        fabQuickTweak.setOnClickListener { fabAction { applyModule(Native.M_TWEAK) } }
+        fabQuickDisplay.setOnClickListener { fabAction { applyModule(Native.M_DISPLAY) } }
+        fabQuickSize.setOnClickListener { fabAction { applyModule(Native.M_WM) } }
+        fabResetAll.setOnClickListener { fabAction { resetAll() } }
+        pressScale(fabRoot)
+        listOf(fabApplyGames, fabQuickFps, fabQuickOverlay, fabQuickTweak,
+            fabQuickDisplay, fabQuickSize, fabResetAll).forEach { pressScale(it) }
         llModules = header.findViewById(R.id.llModules)
         swAll = header.findViewById(R.id.swAll)
+        tvHomeBenchCpu = header.findViewById(R.id.tvHomeBenchCpu)
+        tvHomeBenchGpu = header.findViewById(R.id.tvHomeBenchGpu)
+        tvHomeBenchRam = header.findViewById(R.id.tvHomeBenchRam)
+        tvHomeBenchCpuDelta = header.findViewById(R.id.tvHomeBenchCpuDelta)
+        tvHomeBenchGpuDelta = header.findViewById(R.id.tvHomeBenchGpuDelta)
+        tvHomeBenchRamDelta = header.findViewById(R.id.tvHomeBenchRamDelta)
+        tvHomeBenchNote = header.findViewById(R.id.tvHomeBenchNote)
+        btnHomeBench = header.findViewById(R.id.btnHomeBench)
+        tvHomeBenchCpu.label = "CPU"
+        tvHomeBenchGpu.label = "GPU"
+        tvHomeBenchRam.label = "RAM"
+        tvHomeBenchCpu.accent = getColor(R.color.fab_peach)
+        tvHomeBenchGpu.accent = getColor(R.color.fab_peach)
+        tvHomeBenchRam.accent = getColor(R.color.bench_ram)
+        btnHomeBench.setOnClickListener { runHomeBench() }
+        pressScale(btnHomeBench)
+        showHomeBench()
 
         // Daftar game bergaya Pengaturan Apps: ikon, nama, paket, kotak centang
         adapter = GameAdapter()
@@ -230,6 +298,7 @@ class MainActivity : Activity() {
 
         footer.findViewById<Button>(R.id.btnAll).setOnClickListener { selected.addAll(items.map { it.pkg }); applyChecks() }
         footer.findViewById<Button>(R.id.btnNone).setOnClickListener { selected.clear(); applyChecks() }
+        footer.findViewById<Button>(R.id.btnApplyGames).setOnClickListener { applyGames() }
         swAll.setOnCheckedChangeListener { _, _ -> reload() }
         buildModuleCards()
         list.setOnItemLongClickListener { _, _, pos, _ ->
@@ -258,7 +327,17 @@ class MainActivity : Activity() {
         etDpi.setOnEditorActionListener(done)
         etSize.setOnEditorActionListener(done)
 
+        tvUpdateState = findViewById(R.id.tvUpdateState)
+        btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
+        btnCheckUpdate.setOnClickListener { checkForUpdate(true) }
         setupPages()
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 8)
+        } else {
+            UpdateManager.check(this, false, null)
+        }
+        handleUpdateIntent(intent)
 
         Shizuku.addBinderReceivedListenerSticky(binderListener)
         Shizuku.addBinderDeadListener(deadListener)
@@ -271,7 +350,23 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         swFps?.let { syncingFps = true; it.isChecked = OverlayService.running; syncingFps = false }
+        showHomeBench()
+        if (prefs.getBoolean("update_install_pending", false) &&
+            (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())) {
+            installDownloaded()
+        }
         handler.post(watcher)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleUpdateIntent(intent)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 8) UpdateManager.check(this, false, null)
     }
 
     override fun onPause() {
@@ -314,13 +409,17 @@ class MainActivity : Activity() {
             .setNegativeButton("Batal", null).show()
     }
 
-    /** Memilih profil = menerapkan tweaknya; Standar = kembalikan semua ke bawaan. Status dibaca ulang setelah selesai. */
+    /** Memilih profil = reset semua modul dulu, lalu terapkan tweak profil baru. Standar = cukup reset semua. */
     private fun activateProfile(p: Int) {
         if (liveRunning) return toast("Masih ada proses yang berjalan")
-        val s = buildApply(0, p) ?: return
+        if (p != Native.STANDARD && !gate()) return
+        val apply = buildApply(0, p) ?: return
+        // Reset semua modul supaya tweak profil lama (termasuk modul bersama) tidak tertinggal.
+        val revert = if (p == Native.STANDARD) null else try { Native.buildRevert(0) } catch (e: Throwable) { null }
+        val s = if (revert != null) revert + "\n" + apply else apply
         savePrefs()
         DebugLog.d("aktifkan profil ${profileName(p)}")
-        runLive(s)
+        runLive(s, p != Native.STANDARD, p != Native.STANDARD && wmInput())
     }
 
     /** Baca profil aktif dari perangkat (penanda + nilai tweak + backup modul). Dipanggil saat dibuka dan setelah tiap proses. */
@@ -590,6 +689,36 @@ class MainActivity : Activity() {
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
+    /** Gate sebelum tweak: Shizuku berjalan, izin ada, dan perangkat cukup didukung. */
+    private fun gate(): Boolean {
+        val running = try { Shizuku.pingBinder() } catch (e: Throwable) { false }
+        val granted = running && try {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        } catch (e: Throwable) { false }
+        if (!running || !granted) {
+            val msg = if (!running) "Shizuku belum berjalan." else "Izin Shizuku belum diberikan."
+            AlertDialog.Builder(this).setTitle("Setup belum selesai")
+                .setMessage("$msg Jalankan setup dulu sebelum menerapkan tweak.")
+                .setPositiveButton("Buka setup") { _, _ -> startActivity(Intent(this, SetupActivity::class.java)) }
+                .setNegativeButton("Batal", null).show()
+            return false
+        }
+        val checks = try { DeviceCheck.run(this) } catch (e: Throwable) {
+            DebugLog.d("device check gagal: ${e.javaClass.simpleName}: ${e.message}")
+            toast("Cek perangkat gagal")
+            return false
+        }
+        val total = DeviceCheck.total(checks)
+        if (total < DeviceCheck.PASS) {
+            val detail = checks.joinToString("\n") { "• ${it.name}: ${it.score}/${DeviceCheck.FULL}, ${it.note}" }
+            AlertDialog.Builder(this).setTitle("Perangkat belum didukung")
+                .setMessage("Nilai dukungan $total/${DeviceCheck.MAX}. Tweak tidak diterapkan.\n\n$detail")
+                .setPositiveButton("Mengerti", null).show()
+            return false
+        }
+        return true
+    }
+
     // ───── Panel log ─────
     private var typer: ValueAnimator? = null
     private var pulse: ObjectAnimator? = null
@@ -624,7 +753,7 @@ class MainActivity : Activity() {
     /** Output yang masuk saat proses masih berjalan (live). */
     private fun logLive(text: String) {
         tvLog.text = text
-        (tvLog.parent as? ScrollView)?.post { (tvLog.parent as ScrollView).fullScroll(View.FOCUS_DOWN) }
+        (tvLog.parent as? ScrollView)?.let { sv -> sv.post { sv.fullScroll(View.FOCUS_DOWN) } }
     }
 
     private fun logEnd(state: String) = setState(state, false)
@@ -660,7 +789,7 @@ class MainActivity : Activity() {
     }
 
     /** Proses panjang: jalan di latar belakang, log dibaca tiap 0,5 detik dan tampil langsung. */
-    private fun runLive(script: String) {
+    private fun runLive(script: String, rollbackOnFail: Boolean = false, wmGuard: Boolean = false) {
         if (liveRunning) return toast("Masih ada proses yang berjalan")
         withService { s ->
             liveRunning = true
@@ -693,7 +822,21 @@ class MainActivity : Activity() {
                         if (m != null) {
                             val code = m.groupValues[1]
                             DebugLog.d("runLive selesai, kode $code")
-                            runOnUiThread { logEnd(if (code == "0") "Selesai ✔" else "Selesai · kode $code") }
+                            if (code != "0" && rollbackOnFail) {
+                                // Terapkan gagal: kembalikan semua modul dari backup supaya layar tidak terkunci.
+                                val revOut = try {
+                                    val rev = Native.buildRevert(0)
+                                    if (rev != null) s.exec("#nolog\n$rev") else "(script reset kosong)"
+                                } catch (e: Exception) { "ERR: ${e.message}" }
+                                DebugLog.d("apply gagal (kode $code), reset semua dijalankan")
+                                val msg = (text + "\n\nTerapkan gagal (kode $code). Mengembalikan semua modul ke bawaan...\n" + revOut).trim()
+                                runOnUiThread { logLive(msg); logEnd("Dikembalikan") }
+                            } else {
+                                runOnUiThread {
+                                    logEnd(if (code == "0") "Selesai ✔" else "Selesai · kode $code")
+                                    if (code == "0" && wmGuard) wmConfirm()
+                                }
+                            }
                             checkStatus()
                             return@Thread
                         }
@@ -745,14 +888,97 @@ class MainActivity : Activity() {
     // ───── Modul: kartu dengan Terapkan / Reset sendiri ─────
     private val MODULES = listOf(
         Native.M_TWEAK to "tweak", Native.M_OVERLAY to "overlay", Native.M_FPS to "fps",
-        Native.M_DISPLAY to "display", Native.M_WM to "wm", Native.M_RENDERER to "renderer"
+        Native.M_DISPLAY to "display", Native.M_WM to "wm", Native.M_RENDERER to "renderer",
+        Native.M_ANIM to "anim"
     )
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun applyModule(mask: Int) {
         val prof = if (profile == Native.STANDARD) Native.GAMING else profile
-        buildApply(mask, prof)?.let { savePrefs(); runLive(it) }
+        if (!gate()) return
+        val wmGuard = (mask and Native.M_WM) != 0 && wmInput()
+        buildApply(mask, prof)?.let { savePrefs(); runLive(it, true, wmGuard) }
+    }
+
+    /** Apakah ukuran atau DPI diisi (dipakai untuk konfirmasi wm). */
+    private fun wmInput() = etSize.text.isNotBlank() || etDpi.text.isNotBlank()
+
+    /** Konfirmasi ukuran/DPI baru. Tanpa konfirmasi, wm dikembalikan otomatis setelah 15 detik. */
+    private fun wmConfirm() {
+        val msg = TextView(this).apply { setPadding(dp(20), dp(12), dp(20), 0); textSize = 15f }
+        var left = 15
+        fun render(n: Int) {
+            msg.text = "Ukuran/DPI baru sudah diterapkan.\n\nTekan Simpan untuk memakai nilai ini. " +
+                "Tanpa konfirmasi, ukuran dan DPI dikembalikan otomatis dalam $n detik."
+        }
+        render(left)
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("Simpan ukuran layar?")
+            .setView(msg)
+            .setPositiveButton("Simpan", null)
+            .setNegativeButton("Kembalikan sekarang", null)
+            .setCancelable(false)
+            .create()
+        val tick = object : Runnable {
+            override fun run() {
+                left--
+                if (left <= 0) {
+                    dlg.dismiss()
+                    toast("Ukuran/DPI dikembalikan otomatis")
+                    return
+                }
+                render(left)
+                handler.postDelayed(this, 1000)
+            }
+        }
+        dlg.setOnShowListener {
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                handler.removeCallbacks(tick)
+                withService { s ->
+                    Thread {
+                        try { s.exec("touch /data/local/tmp/tt_wm.keep") } catch (e: Exception) {
+                            DebugLog.d("wm keep gagal: ${e.message}")
+                        }
+                    }.start()
+                }
+                dlg.dismiss()
+                toast("Ukuran/DPI disimpan")
+            }
+            dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+                handler.removeCallbacks(tick)
+                dlg.dismiss()
+                resetModule(Native.M_WM)
+            }
+            handler.postDelayed(tick, 1000)
+        }
+        dlg.setOnDismissListener { handler.removeCallbacks(tick) }
+        dlg.show()
+    }
+
+    /** Terapkan overlay + kunci FPS hanya untuk game yang dipilih di daftar. */
+    private fun applyGames() {
+        if (selected.isEmpty()) return toast("Pilih game dulu")
+        val prof = if (profile == Native.STANDARD) Native.GAMING else profile
+        if (!gate()) return
+        buildApply(Native.M_OVERLAY or Native.M_FPS, prof)?.let { savePrefs(); runLive(it, true) }
+    }
+
+    /** Darurat: satu tombol untuk mengembalikan semua modul ke bawaan, selalu bisa dipakai. */
+    private fun resetAll() {
+        val script = try { Native.buildRevert(0) } catch (e: Throwable) {
+            DebugLog.d("buildRevert gagal: ${e.javaClass.simpleName}: ${e.message}")
+            toast("Library native gagal dimuat (cek ABI)"); return
+        } ?: return toast("Gagal membuat script reset")
+        withService { s ->
+            logStart()
+            DebugLog.d("reset semua")
+            Thread {
+                val out = try { s.exec(script) } catch (e: Exception) { "ERR: ${e.message}" }
+                DebugLog.d("reset semua selesai: ${out.length} karakter")
+                runOnUiThread { log(out.ifBlank { "(tanpa output)" }); checkStatus() }
+            }.start()
+        }
     }
 
     private fun resetModule(mask: Int) {
@@ -767,64 +993,241 @@ class MainActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.bg_card)
-            setPadding(dp(16), dp(16), dp(16), dp(12))
+            setPadding(dp(12), dp(12), dp(12), dp(10))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(12) }
+            ).apply { topMargin = dp(8) }
         }
         card.addView(TextView(this).apply {
-            text = title; textSize = 16f; typeface = Typeface.DEFAULT_BOLD
+            text = title; textSize = 15f; typeface = Typeface.DEFAULT_BOLD
             setTextColor(getColor(R.color.t_on_surface))
         })
         card.addView(TextView(this).apply {
-            text = desc; textSize = 12f; setPadding(0, dp(2), 0, dp(8))
+            text = desc; textSize = 12f; setPadding(0, dp(2), 0, dp(4))
             setTextColor(getColor(R.color.t_on_variant))
         })
         return card
     }
 
-    private fun addModule(title: String, desc: String, mask: Int, extra: ((LinearLayout) -> Unit)? = null) {
-        val card = newCard(title, desc)
-        extra?.invoke(card)
+    // ───── Aksi cepat: FAB + panel speed dial ─────
+    private fun toggleFab() {
+        if (fabOpen) closeFab() else openFab()
+    }
+
+    private fun openFab() {
+        if (fabOpen) return
+        fabOpen = true
+        fabScrim.animate().cancel()
+        fabScrim.alpha = 0f
+        fabScrim.visibility = View.VISIBLE
+        fabScrim.animate().alpha(1f).setDuration(200).start()
+        setContentBlur(true)
+
+        fabPanel.animate().cancel()
+        fabPanel.alpha = 1f
+        fabPanel.visibility = View.VISIBLE
+
+        // Pill muncul bergantian dari bawah ke atas (staggered spring)
+        val btns = listOf(fabResetAll, fabQuickSize, fabQuickDisplay, fabQuickTweak,
+            fabQuickOverlay, fabQuickFps, fabApplyGames)
+        btns.forEachIndexed { i, v ->
+            v.animate().cancel()
+            v.alpha = 0f
+            v.translationY = dp(18).toFloat()
+            v.scaleX = 0.9f
+            v.scaleY = 0.9f
+            v.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+                .setStartDelay(40L * i).setDuration(260)
+                .setInterpolator(OvershootInterpolator(1.2f)).start()
+        }
+
+        // Ikon + berputar 45° menjadi ×
+        fabIcon.animate().cancel()
+        fabIcon.animate().rotation(45f).setDuration(320)
+            .setInterpolator(OvershootInterpolator(2.2f)).start()
+        startFabPulse()
+    }
+
+    private fun closeFab() {
+        if (!fabOpen) return
+        fabOpen = false
+        stopFabPulse()
+        setContentBlur(false)
+        fabScrim.animate().cancel()
+        fabScrim.animate().alpha(0f).setDuration(180).withEndAction {
+            if (!fabOpen) fabScrim.visibility = View.GONE
+        }.start()
+        fabPanel.animate().cancel()
+        fabPanel.animate().alpha(0f).setDuration(120).withEndAction {
+            if (!fabOpen) {
+                fabPanel.visibility = View.GONE
+                fabPanel.alpha = 1f
+            }
+        }.start()
+        fabIcon.animate().cancel()
+        fabIcon.animate().rotation(0f).setDuration(260)
+            .setInterpolator(OvershootInterpolator(1.6f)).start()
+    }
+
+    /** Blur konten di belakang panel pada Android 12+; versi lama memakai scrim alpha. */
+    private fun setContentBlur(on: Boolean) {
+        if (Build.VERSION.SDK_INT < 31) return
+        val fx = if (on) RenderEffect.createBlurEffect(18f, 18f, Shader.TileMode.CLAMP) else null
+        list.setRenderEffect(fx)
+        navBar.setRenderEffect(fx)
+    }
+
+    /** Efek tekan halus: skala turun ke 0.95 lalu kembali. */
+    private fun pressScale(v: View) {
+        v.setOnTouchListener { view, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    view.animate().cancel()
+                    view.animate().scaleX(0.95f).scaleY(0.95f).setDuration(90).start()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    view.animate().cancel()
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+                }
+            }
+            false
+        }
+    }
+
+    /** Tutup panel dulu, lalu jalankan aksi yang sama seperti sebelumnya. */
+    private fun fabAction(click: () -> Unit) {
+        closeFab()
+        click()
+    }
+
+    private fun startFabPulse() {
+        stopFabPulse()
+        fabPulse.scaleX = 1f
+        fabPulse.scaleY = 1f
+        fabPulse.alpha = 0.5f
+        fabPulseAnim = ObjectAnimator.ofPropertyValuesHolder(fabPulse,
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.7f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.7f),
+            PropertyValuesHolder.ofFloat(View.ALPHA, 0.5f, 0f)).apply {
+            duration = 1100
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = DecelerateInterpolator()
+            start()
+        }
+    }
+
+    private fun stopFabPulse() {
+        fabPulseAnim?.cancel()
+        fabPulseAnim = null
+        if (::fabPulse.isInitialized) {
+            fabPulse.alpha = 0f
+            fabPulse.scaleX = 1f
+            fabPulse.scaleY = 1f
+        }
+    }
+
+    // ───── Benchmark CPU / GPU / RAM di menu utama ─────
+
+
+    private fun setDeltaBadge(tv: TextView, old: Long, new: Long, hadOld: Boolean) {
+        if (!hadOld || old <= 0L || new <= 0L) {
+            tv.text = "0%"
+            tv.setTextColor(getColor(R.color.bench_neutral))
+            return
+        }
+        val p = (new - old) * 100.0 / old
+        val r = String.format(Locale("id", "ID"), "%.1f", kotlin.math.abs(p))
+        when {
+            p > 0.05 -> { tv.text = "▲ +$r%"; tv.setTextColor(getColor(R.color.bench_up)) }
+            p < -0.05 -> { tv.text = "▼ -$r%"; tv.setTextColor(getColor(R.color.bench_down)) }
+            else -> { tv.text = "0%"; tv.setTextColor(getColor(R.color.bench_neutral)) }
+        }
+    }
+
+    private fun showHomeBench() {
+        if (!::tvHomeBenchCpu.isInitialized) return
+        val last = Bench.load(this)
+        setDeltaBadge(tvHomeBenchCpuDelta, 0L, 0L, false)
+        setDeltaBadge(tvHomeBenchGpuDelta, 0L, 0L, false)
+        setDeltaBadge(tvHomeBenchRamDelta, 0L, 0L, false)
+        if (last == null) {
+            tvHomeBenchCpu.valueText = "–"; tvHomeBenchCpu.setProgress(0f, false)
+            tvHomeBenchGpu.valueText = "–"; tvHomeBenchGpu.setProgress(0f, false)
+            tvHomeBenchRam.valueText = "–"; tvHomeBenchRam.setProgress(0f, false)
+            tvHomeBenchNote.text = "Belum ada hasil"
+            return
+        }
+        val cpuPct = Bench.cpuPct(last.cpu)
+        val gpuPct = Bench.gpuPct(last.gpu)
+        val ramPct = Bench.ramPct(last.ram)
+        tvHomeBenchCpu.valueText = if (last.cpu > 0) "${cpuPct.toInt()}%" else "–"
+        tvHomeBenchCpu.setProgress(cpuPct / 100f, false)
+        tvHomeBenchGpu.valueText = if (last.gpu > 0) "${gpuPct.toInt()}%" else "–"
+        tvHomeBenchGpu.setProgress(gpuPct / 100f, false)
+        tvHomeBenchRam.valueText = if (last.ram > 0) "${ramPct.toInt()}%" else "–"
+        tvHomeBenchRam.setProgress(ramPct / 100f, false)
+        tvHomeBenchNote.text = "Cek terakhir: ${Bench.fmtTime(last.at)}"
+    }
+
+    private fun runHomeBench() {
+        btnHomeBench.isEnabled = false
+        btnHomeBench.text = "Menguji…"
+        tvHomeBenchNote.text = "Sedang menguji CPU, GPU, dan RAM (5–10 detik)…"
+        Thread {
+            val v = try { Bench.run() } catch (e: Throwable) {
+                DebugLog.d("benchmark gagal: ${e.javaClass.simpleName}: ${e.message}")
+                Bench.Values(0, 0, 0)
+            }
+            val old = Bench.load(this)
+            val cmp = Bench.compareAndSave(this, v)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                btnHomeBench.isEnabled = true
+                btnHomeBench.text = "Uji sekarang"
+                val cpuPct = Bench.cpuPct(v.cpu)
+                val gpuPct = Bench.gpuPct(v.gpu)
+                val ramPct = Bench.ramPct(v.ram)
+                tvHomeBenchCpu.valueText = if (v.cpu > 0) "${cpuPct.toInt()}%" else "–"
+                tvHomeBenchCpu.setProgress(cpuPct / 100f, true)
+                tvHomeBenchGpu.valueText = if (v.gpu > 0) "${gpuPct.toInt()}%" else "–"
+                tvHomeBenchGpu.setProgress(gpuPct / 100f, true)
+                tvHomeBenchRam.valueText = if (v.ram > 0) "${ramPct.toInt()}%" else "–"
+                tvHomeBenchRam.setProgress(ramPct / 100f, true)
+                setDeltaBadge(tvHomeBenchCpuDelta, old?.cpu ?: 0L, v.cpu, old != null)
+                setDeltaBadge(tvHomeBenchGpuDelta, (old?.gpu ?: 0).toLong(), v.gpu.toLong(), old != null)
+                setDeltaBadge(tvHomeBenchRamDelta, old?.ram ?: 0L, v.ram, old != null)
+                tvHomeBenchNote.text = "Cek terakhir: ${Bench.fmtTime(cmp.at)}"
+            }
+        }.start()
+    }
+
+    /** Terapkan modul yang butuh game terpilih (FPS / overlay). */
+    private fun applyForGames(mask: Int) {
+        if (selected.isEmpty()) return toast("Pilih game dulu")
+        applyModule(mask)
+    }
+
+    private fun buildModuleCards() {
+        // Ukuran layar & DPI ada di FAB; kartu di daftar tinggal info renderer.
         fun btn(label: String, style: Int, click: () -> Unit) = Button(this, null, 0, style).apply {
             text = label
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 .apply { marginEnd = dp(4); marginStart = dp(4) }
             setOnClickListener { click() }
         }
-        card.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(btn("Terapkan", R.style.Tweak_Button_Filled) { applyModule(mask) })
-            addView(btn("Reset", R.style.Tweak_Button_Tonal) { resetModule(mask) })
-        })
-        llModules.addView(card)
-    }
-
-    private fun buildModuleCards() {
-        addModule("Tweak sistem", "Tweak device_config sesuai mode (Gaming / Harian)", Native.M_TWEAK)
-        addModule("Game overlay", "FPS maks + skala resolusi + mode performa untuk game terpilih", Native.M_OVERLAY)
-        addModule("Kunci FPS / refresh rate", "Kunci frame rate dan refresh rate sesuai kolom FPS", Native.M_FPS)
-        addModule("Display", "Refresh rate tidak turun saat idle / daya rendah", Native.M_DISPLAY)
-        addModule("Ukuran layar & DPI", "wm size dan wm density dari kolom di atas", Native.M_WM)
-        val card = newCard("Renderer per game",
+        val rcard = newCard("Renderer per game",
             "Info driver grafis. Tekan lama sebuah game di daftar untuk memilih renderer-nya (langsung diterapkan).")
         llRend = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(8)) }
-        card.addView(llRend)
+        rcard.addView(llRend)
         updateRendererCard()
-        fun b(label: String, style: Int, click: () -> Unit) = Button(this, null, 0, style).apply {
-            text = label
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                .apply { marginEnd = dp(4); marginStart = dp(4) }
-            setOnClickListener { click() }
-        }
-        card.addView(LinearLayout(this).apply {
+        rcard.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(b("Deteksi ulang", R.style.Tweak_Button_Tonal) { detectRenderers(false) })
-            addView(b("Reset", R.style.Tweak_Button_Tonal) {
+            addView(btn("Deteksi ulang", R.style.Tweak_Button_Tonal) { detectRenderers(false) })
+            addView(btn("Reset", R.style.Tweak_Button_Tonal) {
                 resetModule(Native.M_RENDERER); rend.clear(); savePrefs(); refreshRows()
             })
         })
-        llModules.addView(card)
+        llModules.addView(rcard)
     }
 
     private fun startOverlay() {
@@ -982,8 +1385,11 @@ class MainActivity : Activity() {
             v.findViewById<View>(R.id.divider).visibility = if (position == items.size - 1) View.GONE else View.VISIBLE
             v.findViewById<TextView>(R.id.title).text = a.label
             val r = rend[a.pkg]
+            val tags = mutableListOf<String>()
+            if (r != null) tags += Native.RENDERER_LABELS[r]
+            if (sel) tags += "Overlay + FPS"
             v.findViewById<TextView>(R.id.sub).text =
-                a.pkg + if (r != null) " · ${Native.RENDERER_LABELS[r]}" else ""
+                a.pkg + if (tags.isNotEmpty()) " · " + tags.joinToString(" · ") else ""
             v.findViewById<ImageView>(R.id.icon).setImageDrawable(icons[a.pkg])
             v.findViewById<CheckBox>(R.id.check).isChecked = sel
             return v
@@ -1030,7 +1436,7 @@ class MainActivity : Activity() {
         "AdGuard · dns.adguard.com" to "dns.adguard.com", "Kustom" to "custom"
     )
     private val CHANGELOG =
-        "2.0  Final changes.\n" +
+        "2.0  Pembaruan dalam aplikasi lewat GitHub Release dengan notifikasi, FAB di tengah dengan menu ukuran layar & DPI, tema terang diperbaiki.\n" +
         "1.9  Navigasi bawah 4 halaman (Script, Terminal, Tentang, Setelan), tombol tema malam, DNS, perbaikan status profil dan FPS counter (Android 14+).\n" +
         "1.8  Profil lewat card + status aktif, mode debug, satu card game.\n" +
         "1.7  FPS counter overlay, info GPU, daftar game ala Pengaturan.\n" +
@@ -1059,6 +1465,17 @@ class MainActivity : Activity() {
             }
         )
         btnTheme.setColorFilter(getColor(R.color.t_on_surface))
+        btnTheme.isClickable = true
+        btnTheme.setOnClickListener {
+            val darkNow = when (prefs.getInt("ikuti sistem", 0)) {
+                1 -> false
+                2 -> true
+                else -> isDark()
+            }
+            prefs.edit().putInt("ikuti sistem", if (darkNow) 1 else 2)
+                .putInt("page_restore", page).commit()
+            recreate()
+        }
         listOf(R.id.navLauncher, R.id.navTerminal, R.id.navAbout, R.id.navSettings).forEachIndexed { i, id ->
             findViewById<View>(id).setOnClickListener { showPage(if (page == i + 1) 0 else i + 1) }
         }
@@ -1070,6 +1487,8 @@ class MainActivity : Activity() {
     private fun showPage(p: Int) {
         page = p
         list.visibility = if (p == 0) View.VISIBLE else View.GONE
+        fabRoot.visibility = if (p == 0) View.VISIBLE else View.GONE
+        if (p != 0) closeFab()
         listOf(R.id.pageLauncher, R.id.pageTerminal, R.id.pageAbout, R.id.pageSettings).forEachIndexed { i, id ->
             findViewById<View>(id).visibility = if (p == i + 1) View.VISIBLE else View.GONE
         }
@@ -1152,32 +1571,59 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.tvScriptsEmpty).text =
             if (items.isEmpty()) "Belum ada script di $DIR.\nSimpan profil atau modul dengan tombol di atas." else ""
         val fmt = SimpleDateFormat("dd MMM yyyy HH:mm", Locale("id"))
-        items.forEach { sc ->
-            val file = sc.path.substringAfterLast('/')
-            val title = sc.meta["Name"]?.ifBlank { null } ?: file.removeSuffix(".sh")
-            val created = sc.meta["Created"] ?: if (sc.mtime > 0) fmt.format(Date(sc.mtime * 1000)) else "-"
-            val kb = String.format(Locale.US, "%.1f KB", sc.size / 1024.0)
-            val card = newCard(title, "$file · $kb")
-            card.addView(infoRow("Author", sc.meta["Author"] ?: "-"))
-            card.addView(infoRow("Dibuat", created))
-            sc.meta["Generator"]?.let { card.addView(infoRow("Dibuat oleh", it)) }
-            sc.meta["Description"]?.takeIf { it.isNotBlank() }?.let { card.addView(infoRow("Deskripsi", it)) }
-            fun b(label: String, style: Int, click: () -> Unit) = Button(this, null, 0, style).apply {
-                text = label
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    .apply { marginEnd = dp(4); marginStart = dp(4) }
-                setOnClickListener { click() }
+        // Kelompokkan script berdasarkan kategori (profil) agar mudah dibedakan.
+        val groups = items.groupBy { (it.meta["Profile"] ?: "lainnya").lowercase() }
+            .toSortedMap()
+        groups.forEach { (cat, list) ->
+            val header = TextView(this).apply {
+                text = cat.replaceFirstChar { it.uppercase() }
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(getColor(R.color.t_on_variant))
+                setPadding(0, dp(12), 0, dp(4))
             }
-            card.addView(LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(0, dp(8), 0, 0)
-                addView(b("Jalankan", R.style.Tweak_Button_Filled) {
-                    if (safePath(sc.path)) runLive(scriptCmd(sc.path)) else toast("Nama file tidak aman")
+            box.addView(header)
+            list.sortedByDescending { it.mtime }.forEach { sc ->
+                val file = sc.path.substringAfterLast('/')
+                val title = sc.meta["Name"]?.ifBlank { null } ?: file.removeSuffix(".sh")
+                val created = sc.meta["Created"] ?: if (sc.mtime > 0) fmt.format(Date(sc.mtime * 1000)) else "-"
+                val kb = String.format(Locale.US, "%.1f KB", sc.size / 1024.0)
+                val card = newCard(title, "$file · $kb")
+                card.addView(infoRow("Author", sc.meta["Author"] ?: "-"))
+                card.addView(infoRow("Dibuat", created))
+                sc.meta["Generator"]?.let { card.addView(infoRow("Dibuat oleh", it)) }
+                sc.meta["Description"]?.takeIf { it.isNotBlank() }?.let { card.addView(infoRow("Deskripsi", it)) }
+                fun b(label: String, style: Int, click: () -> Unit) = Button(this, null, 0, style).apply {
+                    text = label
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                        .apply { marginEnd = dp(4); marginStart = dp(4) }
+                    setOnClickListener { click() }
+                }
+                card.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(0, dp(8), 0, 0)
+                    addView(b("Jalankan", R.style.Tweak_Button_Filled) {
+                        val prof = sc.meta["Profile"]?.lowercase()
+                        val active = when (profile) { Native.GAMING -> "gaming"; Native.DAILY -> "daily"; else -> "standard" }
+                        if (prof != null && prof != active && prof in listOf("gaming", "daily", "standard")) {
+                            AlertDialog.Builder(this@MainActivity)
+                                .setTitle("Konflik profil")
+                                .setMessage("Script ini untuk profil $prof, sedangkan profil aktif $active.\n\nJalankan tetap? Perubahan bisa saling menimpa.")
+                                .setNegativeButton("Batal", null)
+                                .setPositiveButton("Jalankan") { _, _ ->
+                                    if (gate()) {
+                                        if (safePath(sc.path)) runLive(scriptCmd(sc.path)) else toast("Nama file tidak aman")
+                                    }
+                                }.show()
+                        } else if (gate()) {
+                            if (safePath(sc.path)) runLive(scriptCmd(sc.path)) else toast("Nama file tidak aman")
+                        }
+                    })
+                    addView(b("Lihat", R.style.Tweak_Button_Tonal) { viewScript(sc.path) })
+                    addView(b("Hapus", R.style.Tweak_Button_Tonal) { confirmDelete(sc.path, title) })
                 })
-                addView(b("Lihat", R.style.Tweak_Button_Tonal) { viewScript(sc.path) })
-                addView(b("Hapus", R.style.Tweak_Button_Tonal) { confirmDelete(sc.path, title) })
-            })
-            box.addView(card)
+                box.addView(card)
+            }
         }
     }
 
@@ -1207,7 +1653,7 @@ class MainActivity : Activity() {
     private fun setupTerminalPage() {
         tvTermOut = findViewById(R.id.tvTermOut)
         etTerm = findViewById(R.id.etTerm)
-        tvTermOut.text = "tweakcore — ketik help untuk daftar perintah.\n\n"
+        tvTermOut.text = "tweakcore: ketik help untuk daftar perintah.\n\n"
         findViewById<View>(R.id.btnTermRun).setOnClickListener { submitTerm() }
         etTerm.setOnEditorActionListener { _, id, _ ->
             if (id == EditorInfo.IME_ACTION_SEND) { submitTerm(); true } else false
@@ -1261,6 +1707,7 @@ class MainActivity : Activity() {
     }
 
     private fun termExec(script: String, refresh: Boolean) {
+        if (refresh && !gate()) return
         val s = svc ?: ShellHub.svc ?: return termAppend("Shizuku belum siap / izin belum diberikan\n\n")
         if (termBusy) return termAppend("(masih ada perintah berjalan, tunggu)\n\n")
         termBusy = true
@@ -1281,6 +1728,8 @@ class MainActivity : Activity() {
         @Suppress("DEPRECATION")
         val code = pi?.versionCode ?: 0
         findViewById<TextView>(R.id.tvAboutVer).text = "Versi ${pi?.versionName ?: "?"}"
+        tvUpdateState.text = UpdateManager.release(this)?.let { "Tersedia ${it.tag}" }
+            ?: "Versi ${UpdateManager.currentVersion(this)} terpasang"
         findViewById<TextView>(R.id.tvAboutInfo).text = buildString {
             appendLine("Android   : ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
             appendLine("Perangkat : ${Build.MANUFACTURER} ${Build.MODEL}")
@@ -1360,6 +1809,7 @@ class MainActivity : Activity() {
 
     private fun applyDns() {
         val v = dnsOptions.getOrNull(rgDns.checkedRadioButtonId - 4000)?.second ?: return toast("Pilih opsi DNS")
+        if (!gate()) return
         val host = if (v == "custom") etDnsHost.text.toString().trim() else v
         val script = when {
             v == "auto" -> "settings put global private_dns_mode opportunistic\nsettings delete global private_dns_specifier\n"
@@ -1391,12 +1841,87 @@ class MainActivity : Activity() {
         }
     }
 
+    // ───── Pembaruan aplikasi (GitHub Release) ─────
+    private fun checkForUpdate(force: Boolean) {
+        if (force) {
+            tvUpdateState.text = "Memeriksa rilis terbaru…"
+            btnCheckUpdate.isEnabled = false
+        }
+        UpdateManager.check(this, force) { r ->
+            if (isFinishing || isDestroyed) return@check
+            btnCheckUpdate.isEnabled = true
+            when {
+                r != null -> {
+                    tvUpdateState.text = "Tersedia ${r.tag}"
+                    showUpdateDialog(r)
+                }
+                force -> {
+                    tvUpdateState.text = "Sudah versi terbaru (${UpdateManager.currentVersion(this)})"
+                    toast("Sudah versi terbaru")
+                }
+                else -> tvUpdateState.text =
+                    "Versi ${UpdateManager.currentVersion(this)} terpasang"
+            }
+        }
+    }
+
+    private fun showUpdateDialog(r: UpdateManager.Release) {
+        val msg = buildString {
+            append("Versi terpasang: ${UpdateManager.currentVersion(this@MainActivity)}\n")
+            append("Versi rilis: ${r.tag}")
+            if (r.notes.isNotBlank()) {
+                append("\n\n")
+                append(r.notes.take(1500))
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Pembaruan tersedia")
+            .setMessage(msg)
+            .setPositiveButton("Unduh & pasang") { _, _ ->
+                UpdateManager.download(this, r)
+                toast("Mengunduh pembaruan…")
+            }
+            .setNeutralButton("Buka rilis") { _, _ -> UpdateManager.openPage(this, r) }
+            .setNegativeButton("Nanti", null)
+            .show()
+    }
+
+    private fun handleUpdateIntent(i: Intent?) {
+        if (i == null) return
+        if (i.getBooleanExtra(UpdateManager.EXTRA_INSTALL_UPDATE, false)) {
+            installDownloaded()
+        } else if (i.getBooleanExtra(UpdateManager.EXTRA_SHOW_UPDATE, false)) {
+            UpdateManager.release(this)?.let { showUpdateDialog(it) }
+        }
+        i.removeExtra(UpdateManager.EXTRA_INSTALL_UPDATE)
+        i.removeExtra(UpdateManager.EXTRA_SHOW_UPDATE)
+    }
+
+    /** Pasang APK yang sudah diunduh; minta izin sumber tidak dikenal dulu bila perlu. */
+    private fun installDownloaded() {
+        val uri = prefs.getString("update_apk_uri", null) ?: return
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            toast("Izinkan pemasangan dari Tweak Tuner, lalu kembali ke aplikasi")
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
+        prefs.edit().putBoolean("update_install_pending", false).apply()
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW)
+                .setDataAndType(Uri.parse(uri), "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            toast("Gagal membuka pemasang: ${e.message}")
+        }
+    }
+
     // ───── Metadata script (Author, Dibuat, dll) ─────
     private fun scriptMeta(name: String, desc: String): String {
         val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "?" }
         val now = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
         val author = prefs.getString("author", "").orEmpty().ifBlank { "udyneos" }
+        val prof = when (currentProfile()) { Native.GAMING -> "gaming"; Native.DAILY -> "daily"; else -> "standard" }
         return "#!/system/bin/sh\n# Name: $name\n# Author: $author\n# Created: $now\n" +
-            "# Generator: Tweak Tuner $ver\n# Description: $desc\n"
+            "# Profile: $prof\n# Generator: Tweak Tuner $ver\n# Description: $desc\n"
     }
 }

@@ -195,7 +195,7 @@ class OverlayService : Service() {
                     logFps(p)
                     val pkgOut = p.getOrElse(0) { "" }
                     val noteOut = p.getOrElse(6) { "" }
-                    if (pkgOut.isNotEmpty() && (noteOut == "---" || noteOut == "---")) {
+                    if (pkgOut.isNotEmpty() && (noteOut == "nolayer" || noteOut == "novalid")) {
                         if (++badCount == 8 && diagSig != pkgOut) { diagSig = pkgOut; diagnose(s, pkgOut, p.getOrElse(4) { "" }) }
                     } else badCount = 0
                     val api = p.getOrElse(1) { "-" }.let { if (it == "-") "GPU" else it }
