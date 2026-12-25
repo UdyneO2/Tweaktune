@@ -27,6 +27,11 @@ class SetupActivity : Activity() {
     private lateinit var tvRows: TextView
     private lateinit var btnSkip: Button
     private lateinit var btnIdentify: Button
+    private lateinit var tvBenchCpu: TextView
+    private lateinit var tvBenchGpu: TextView
+    private lateinit var tvBenchRam: TextView
+    private lateinit var tvBenchNote: TextView
+    private lateinit var btnBench: Button
     private var launched = false
 
     private val prefs by lazy { getSharedPreferences("tweak", Context.MODE_PRIVATE) }
@@ -56,6 +61,11 @@ class SetupActivity : Activity() {
         tvRows = findViewById(R.id.tvRows)
         btnSkip = findViewById(R.id.btnSkip)
         btnIdentify = findViewById(R.id.btnIdentify)
+        tvBenchCpu = findViewById(R.id.tvBenchCpu)
+        tvBenchGpu = findViewById(R.id.tvBenchGpu)
+        tvBenchRam = findViewById(R.id.tvBenchRam)
+        tvBenchNote = findViewById(R.id.tvBenchNote)
+        btnBench = findViewById(R.id.btnBench)
 
         if (prefs.getBoolean("id_skip", false)) cardId.visibility = View.GONE
         btnSkip.setOnClickListener {
@@ -63,6 +73,8 @@ class SetupActivity : Activity() {
             cardId.visibility = View.GONE
         }
         btnIdentify.setOnClickListener { identify() }
+        btnBench.setOnClickListener { runBench() }
+        showLastBench()
 
         btnOpen.setOnClickListener {
             val i = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
@@ -103,17 +115,51 @@ class SetupActivity : Activity() {
 
     private fun identify() {
         val r = DeviceCheck.run(this)
-        val total = r.sumOf { it.score }
-        tvScore.text = "$total/10"
-        tvVerdict.text = when {
-            total >= 8 -> "Sangat didukung"
-            total >= 5 -> "Cukup didukung"
-            else -> "Dukungan terbatas"
-        }
-        tvRows.text = r.joinToString("\n\n") { "${it.name}: ${it.score}/2\n${it.note}" }
+        val total = DeviceCheck.total(r)
+        tvScore.text = "$total/${DeviceCheck.MAX}"
+        tvVerdict.text = DeviceCheck.verdict(total)
+        tvRows.text = r.joinToString("\n\n") { "${it.name}: ${it.score}/${DeviceCheck.FULL}\n${it.note}" }
         idResult.visibility = View.VISIBLE
         btnIdentify.text = "Recheck"
         btnSkip.text = "Tutup"
+    }
+
+    // ───── Benchmark CPU / GPU / RAM ─────
+    private fun showLastBench() {
+        val last = Bench.load(this)
+        if (last == null) {
+            tvBenchCpu.text = "CPU  –"
+            tvBenchGpu.text = "GPU  –"
+            tvBenchRam.text = "RAM  –"
+            tvBenchNote.text = "Belum ada hasil"
+            return
+        }
+        tvBenchCpu.text = "CPU  ${Bench.fmtCpu(last.cpu)}"
+        tvBenchGpu.text = "GPU  ${Bench.fmtGpu(last.gpu)}"
+        tvBenchRam.text = "RAM  ${Bench.fmtRam(last.ram)}"
+        tvBenchNote.text = "Cek terakhir: ${Bench.fmtTime(last.at)}"
+    }
+
+    private fun runBench() {
+        btnBench.isEnabled = false
+        btnBench.text = "Menguji…"
+        tvBenchNote.text = "Sedang menguji CPU, GPU, dan RAM (5–10 detik)…"
+        Thread {
+            val v = try { Bench.run() } catch (e: Throwable) {
+                DebugLog.d("benchmark gagal: ${e.javaClass.simpleName}: ${e.message}")
+                Bench.Values(0, 0, 0)
+            }
+            val cmp = Bench.compareAndSave(this, v)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                btnBench.isEnabled = true
+                btnBench.text = "Uji sekarang"
+                tvBenchCpu.text = "CPU  ${Bench.fmtCpu(v.cpu)}  ${cmp.cpu}"
+                tvBenchGpu.text = "GPU  ${Bench.fmtGpu(v.gpu)}  ${cmp.gpu}"
+                tvBenchRam.text = "RAM  ${Bench.fmtRam(v.ram)}  ${cmp.ram}"
+                tvBenchNote.text = "Cek terakhir: ${Bench.fmtTime(cmp.at)}"
+            }
+        }.start()
     }
 
     private fun setBadge(v: TextView, n: String, ok: Boolean) {
@@ -146,9 +192,9 @@ class SetupActivity : Activity() {
 
         if (granted && !launched) {
             val checks = try { DeviceCheck.run(this) } catch (e: Throwable) { emptyList() }
-            val total = checks.sumOf { it.score }
-            if (checks.isNotEmpty() && total < 5) {
-                tvProgress.text = "Perangkat belum didukung ($total/10)"
+            val total = DeviceCheck.total(checks)
+            if (checks.isNotEmpty() && total < DeviceCheck.PASS) {
+                tvProgress.text = "Perangkat belum didukung ($total/${DeviceCheck.MAX})"
                 if (idResult.visibility != View.VISIBLE) identify()
                 return
             }

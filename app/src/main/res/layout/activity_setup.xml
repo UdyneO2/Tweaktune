@@ -73,7 +73,7 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Cek seberapa cocok perangkatmu dengan aplikasi ini (nilai 0 sampai 10). Opsional dan tanpa izin apa pun."
+        android:text="Cek seberapa cocok perangkatmu dengan aplikasi ini (10 item, nilai 0 sampai 100). Opsional dan tanpa izin apa pun."
         android:textColor="@color/t_on_variant"
         android:textSize="14sp"/>
 
@@ -134,6 +134,70 @@
             android:text="Cek dukungan"/>
     </LinearLayout>
 </LinearLayout>
+
+        <!-- Uji performa -->
+        <LinearLayout
+            android:id="@+id/cardBench"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                style="@style/TweakSection"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Uji performa"/>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Ukur CPU, GPU, dan RAM, lalu bandingkan dengan cek terakhir."
+                android:textColor="@color/t_on_variant"
+                android:textSize="14sp"/>
+
+            <TextView
+                android:id="@+id/tvBenchCpu"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:textColor="@color/t_on_surface"
+                android:textSize="14sp"/>
+
+            <TextView
+                android:id="@+id/tvBenchGpu"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textColor="@color/t_on_surface"
+                android:textSize="14sp"/>
+
+            <TextView
+                android:id="@+id/tvBenchRam"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textColor="@color/t_on_surface"
+                android:textSize="14sp"/>
+
+            <TextView
+                android:id="@+id/tvBenchNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textColor="@color/t_on_variant"
+                android:textSize="12sp"/>
+
+            <Button
+                android:id="@+id/btnBench"
+                style="@style/Tweak.Button.Filled"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Uji sekarang"/>
+        </LinearLayout>
 
         <!-- Langkah 1 -->
         <LinearLayout

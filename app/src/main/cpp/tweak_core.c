@@ -1,9 +1,11 @@
+#define _POSIX_C_SOURCE 200809L
 #include "tweak_core.h"
 #include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define N(a) (sizeof(a) / sizeof((a)[0]))
 #define BK_DIR "/data/local/tmp/"
@@ -682,6 +684,59 @@ unsigned tc_parse_renderers(const char *o) {
     return m;
 }
 
+
+/* ───────────── Benchmark CPU / RAM ───────────── */
+long long tc_bench_cpu(void) {
+    const unsigned n = 4000000u;
+    double best = 0.0;
+    volatile unsigned sink = 0;
+    int r;
+    struct timespec t0, t1;
+    for (r = 0; r < 3; r++) {
+        unsigned x = 0x9e3779b9u ^ (unsigned)r, i;
+        double s;
+        clock_gettime(CLOCK_MONOTONIC, &t0);
+        for (i = 0; i < n; i++) {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            x = x * 2654435761u + i;
+        }
+        clock_gettime(CLOCK_MONOTONIC, &t1);
+        sink ^= x;
+        s = (double)(t1.tv_sec - t0.tv_sec) + (double)(t1.tv_nsec - t0.tv_nsec) / 1e9;
+        if (s <= 0) s = 1e-6;
+        if (best == 0 || s < best) best = s;
+    }
+    (void)sink;
+    return (long long)((double)n / best / 100000.0);   /* skor: 100 ribu operasi/detik */
+}
+
+long long tc_bench_ram(void) {
+    const size_t sz = 8u << 20;
+    const int passes = 6;
+    unsigned char *a = malloc(sz), *b = malloc(sz);
+    volatile unsigned char sink = 0;
+    struct timespec t0, t1;
+    double s;
+    int i;
+    if (!a || !b) { free(a); free(b); return 0; }
+    memset(a, 1, sz);
+    memset(b, 2, sz);
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (i = 0; i < passes; i++) {
+        memcpy(b, a, sz);
+        memcpy(a, b, sz);
+    }
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    sink ^= a[0] ^ b[sz - 1];
+    (void)sink;
+    s = (double)(t1.tv_sec - t0.tv_sec) + (double)(t1.tv_nsec - t0.tv_nsec) / 1e9;
+    free(a);
+    free(b);
+    if (s <= 0) s = 1e-6;
+    return (long long)(((double)sz * 2.0 * passes) / s / 1e6);   /* MB/s */
+}
 
 /* ───────────── CLI (dipakai tweak_cli dan halaman Terminal) ───────────── */
 #define TC_VERSION "1.9"

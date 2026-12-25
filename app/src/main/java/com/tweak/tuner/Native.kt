@@ -44,6 +44,10 @@ object Native {
     @JvmStatic external fun parseRenderers(output: String): Int
     @JvmStatic external fun lastError(): String
 
+    /** Benchmark: skor CPU (ribu operasi/detik) dan bandwidth RAM (MB/s). 0 = gagal. */
+    @JvmStatic external fun benchCpu(): Long
+    @JvmStatic external fun benchRam(): Long
+
     val RENDERER_NAMES = arrayOf("default", "native", "angle", "gamedriver", "prerelease")
     val RENDERER_LABELS = arrayOf("Bawaan sistem", "Native (driver sistem)", "ANGLE", "Driver game", "Driver game prarilis")
 }

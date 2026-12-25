@@ -60,6 +60,10 @@ const char *tc_renderer_name(int r);       /* "default", "native", ... */
 int tc_renderer_from_name(const char *s);  /* -1 jika tidak dikenal    */
 unsigned tc_module_from_name(const char *s); /* 0 jika tidak dikenal   */
 
+/* Benchmark: skor CPU (ribu operasi/detik) dan bandwidth RAM (MB/s). 0 = gagal. */
+long long tc_bench_cpu(void);
+long long tc_bench_ram(void);
+
 #ifdef __cplusplus
 }
 #endif

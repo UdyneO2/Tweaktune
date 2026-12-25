@@ -615,11 +615,11 @@ class MainActivity : Activity() {
             toast("Cek perangkat gagal")
             return false
         }
-        val total = checks.sumOf { it.score }
-        if (total < 5) {
-            val detail = checks.joinToString("\n") { "• ${it.name}: ${it.score}/2 — ${it.note}" }
+        val total = DeviceCheck.total(checks)
+        if (total < DeviceCheck.PASS) {
+            val detail = checks.joinToString("\n") { "• ${it.name}: ${it.score}/${DeviceCheck.FULL} — ${it.note}" }
             AlertDialog.Builder(this).setTitle("Perangkat belum didukung")
-                .setMessage("Nilai dukungan $total/10. Tweak tidak diterapkan.\n\n$detail")
+                .setMessage("Nilai dukungan $total/${DeviceCheck.MAX}. Tweak tidak diterapkan.\n\n$detail")
                 .setPositiveButton("Mengerti", null).show()
             return false
         }
