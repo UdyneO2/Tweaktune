@@ -27,9 +27,14 @@
         </LinearLayout>
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_card" android:orientation="vertical" android:padding="16dp">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="FPS counter" android:textColor="@color/t_on_surface" android:textSize="16sp" android:textStyle="bold"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Overlay API grafis, FPS, dan GPU di atas aplikasi; berjalan di latar belakang. Bisa digeser. " android:textColor="@color/t_on_variant" android:textSize="12sp"/>
-            <Switch android:id="@+id/swFpsSet" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="Aktifkan FPS Counter" android:textColor="@color/t_on_surface"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="FPS counter" android:textColor="@color/t_on_surface" android:textSize="16sp" android:textStyle="bold"/>
+                <TextView android:id="@+id/tvFpsState" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_chip" android:paddingStart="8dp" android:paddingTop="3dp" android:paddingEnd="8dp" android:paddingBottom="3dp" android:text="Nonaktif" android:textColor="@color/t_on_container" android:textSize="11sp" android:textStyle="bold"/>
+            </LinearLayout>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="HUD di atas game: angka FPS, status (Lancar/Cukup/Berat), API grafis, GPU, dan grafik riwayat. Geser untuk pindah posisi, ketuk untuk mode ringkas." android:textColor="@color/t_on_variant" android:textSize="12sp" android:lineSpacingExtra="2dp"/>
+            <Switch android:id="@+id/swFpsSet" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:minHeight="48dp" android:text="Aktifkan FPS counter" android:textColor="@color/t_on_surface"/>
+            <Switch android:id="@+id/swFpsCompact" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="Mode ringkas (hanya angka FPS)" android:textColor="@color/t_on_surface"/>
+            <Button android:id="@+id/btnFpsReset" style="@style/Tweak.Button.Tonal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Atur ulang posisi overlay"/>
         </LinearLayout>
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_card" android:orientation="vertical" android:padding="16dp">

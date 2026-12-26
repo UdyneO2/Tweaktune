@@ -5,6 +5,7 @@ import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
 import android.graphics.RenderEffect
 import android.graphics.Shader
+import android.view.Display
 import android.view.MotionEvent
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
@@ -117,6 +118,9 @@ class MainActivity : Activity() {
     private lateinit var adapter: GameAdapter
     private val icons = ConcurrentHashMap<String, Drawable>()
     private var swFps: Switch? = null
+    private var tvFpsState: TextView? = null
+    private var swFpsCompact: Switch? = null
+    private var btnFpsReset: Button? = null
     private var syncingFps = false
 
     // ───── State ─────
@@ -367,6 +371,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         swFps?.let { syncingFps = true; it.isChecked = OverlayService.running; syncingFps = false }
+        updateFpsSettingsUi()
         showHomeBench()
         if (prefs.getBoolean("update_install_pending", false) &&
             (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())) {
@@ -945,7 +950,7 @@ class MainActivity : Activity() {
     /** Baca refresh rate yang didukung layar aktif (dibatasi 30-240 Hz). */
     private fun loadRefreshInfo() {
         val dm = getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
-        val d = dm?.getDisplay(DisplayManager.DEFAULT_DISPLAY)
+        val d = dm?.getDisplay(Display.DEFAULT_DISPLAY)
         val rates = sortedSetOf<Int>()
         d?.supportedModes?.forEach {
             val hz = Math.round(it.refreshRate).toInt()
@@ -1976,8 +1981,25 @@ class MainActivity : Activity() {
         sw.setOnCheckedChangeListener { _, on ->
             if (syncingFps) return@setOnCheckedChangeListener
             if (on) startOverlay() else OverlayService.stop(this)
+            window.decorView.postDelayed({ updateFpsSettingsUi() }, 500)
         }
         swFps = sw
+        tvFpsState = findViewById(R.id.tvFpsState)
+        val swc = findViewById<Switch>(R.id.swFpsCompact)
+        swFpsCompact = swc
+        swc.isChecked = prefs.getBoolean("ov_compact", false)
+        swc.setOnCheckedChangeListener { _, on ->
+            prefs.edit().putBoolean("ov_compact", on).apply()
+            if (OverlayService.running) OverlayService.reload(this)
+        }
+        val btnReset = findViewById<Button>(R.id.btnFpsReset)
+        btnFpsReset = btnReset
+        btnReset.setOnClickListener {
+            prefs.edit().putInt("ov_x", dp(12)).putInt("ov_y", dp(48)).apply()
+            if (OverlayService.running) OverlayService.resetPosition(this)
+            toast("Posisi overlay diatur ulang")
+        }
+        updateFpsSettingsUi()
         // lainnya
         val swDebug = findViewById<Switch>(R.id.swDebug)
         val btnLog = findViewById<View>(R.id.btnDebugLog)
@@ -1997,6 +2019,16 @@ class MainActivity : Activity() {
                 prefs.edit().putString("author", s.toString().trim().replace(Regex("[\\r\\n]"), " ")).apply()
             }
         })
+    }
+
+    private fun updateFpsSettingsUi() {
+        val on = OverlayService.running
+        tvFpsState?.text = if (on) "Aktif" else "Nonaktif"
+        swFpsCompact?.let { it.isChecked = prefs.getBoolean("ov_compact", false) }
+        swFpsCompact?.isEnabled = on
+        swFpsCompact?.alpha = if (on) 1f else 0.5f
+        btnFpsReset?.isEnabled = on
+        btnFpsReset?.alpha = if (on) 1f else 0.5f
     }
 
     private fun applyDns() {
