@@ -103,7 +103,7 @@ class OverlayService : Service() {
             }
             ACTION_RESET -> {
                 prefs.edit().putInt("ov_x", dp(12)).putInt("ov_y", dp(48)).apply()
-                if (box != null) { lp.x = dp(12); lp.y = dp(48); clampPosition() }
+                if (box != null) { lp.x = dp(12); lp.y = dp(48); clampPosition(save = false) }
                 return START_NOT_STICKY
             }
         }
@@ -176,12 +176,12 @@ class OverlayService : Service() {
         }
         tvSub = TextView(this).apply {
             text = ""; textSize = 10f; setTextColor(C_MUTED)
-            maxWidth = dp(184); singleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginTop = dp(2) }
+            maxWidth = dp(184); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(2) }
         }
         spark = SparkView(this).apply {
             visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(dp(84), dp(18)).apply { marginTop = dp(5) }
+            layoutParams = LinearLayout.LayoutParams(dp(84), dp(18)).apply { topMargin = dp(5) }
         }
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
