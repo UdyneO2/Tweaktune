@@ -1,3 +1,10 @@
+## v2.4
+- FPS dan skala resolusi dipilih dari daftar yang mengikuti layar aktif (tidak melebihi kemampuan layar).
+- Tambah ukuran layar WQHD+ (sisi pendek 1440) dengan batas 150% panel.
+- Perbaiki toggle tema terang dan peringatan DPI terlalu kecil.
+- Uji performa berjalan 30 detik dengan hasil rata-rata.
+- Reset renderer tidak memengaruhi profil yang aktif bila backup modul masih ada.
+
 ## v2.3
 - Ukuran/DPI otomatis dari layar aktif; pilihan daftar HD/FHD/WQHD/SD yang mengikuti rasio panel.
 - Field ukuran & DPI tidak lagi diketik manual.
