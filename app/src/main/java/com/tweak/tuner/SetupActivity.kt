@@ -41,7 +41,8 @@ class SetupActivity : Activity() {
     private val permListener = Shizuku.OnRequestPermissionResultListener { _, _ -> runOnUiThread { refresh() } }
 
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(Night.wrap(newBase))
+        Night.apply(this, newBase)
+        super.attachBaseContext(newBase)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -143,7 +144,7 @@ class SetupActivity : Activity() {
     private fun runBench() {
         btnBench.isEnabled = false
         btnBench.text = "Menguji…"
-        tvBenchNote.text = "Sedang menguji CPU, GPU, dan RAM (5–10 detik)…"
+        tvBenchNote.text = "Sedang menguji CPU, GPU, dan RAM (30 detik)…"
         Thread {
             val v = try { Bench.run() } catch (e: Throwable) {
                 DebugLog.d("benchmark gagal: ${e.javaClass.simpleName}: ${e.message}")

@@ -587,7 +587,7 @@ static void emit_wm(Buf *b, const TcConfig *c) {
        "  if [ -n \"$pw\" ] && [ -n \"$ph\" ] && [ -n \"$pd\" ]; then\n"
        "    [ $((ow * 100)) -ge $((pw * 60)) ] && [ $((ow * 100)) -le $((pw * 150)) ] || bad=\"lebar layar terlalu ekstrem\"\n"
        "    [ $((oh * 100)) -ge $((ph * 60)) ] && [ $((oh * 100)) -le $((ph * 150)) ] || bad=\"tinggi layar terlalu ekstrem\"\n"
-       "    [ $((od * 100)) -ge $((pd * 60)) ] && [ $((od * 100)) -le $((pd * 140)) ] || bad=\"DPI terlalu ekstrem\"\n"
+       "    [ $od -ge 120 ] && [ $od -le 800 ] || bad=\"DPI di luar batas (120-800)\"\n"
        "  fi\n"
        "fi\n"
        "if [ -n \"$bad\" ]; then echo \"GAGAL wm: $bad. Ukuran/DPI dikembalikan.\"; "
@@ -626,8 +626,9 @@ int tc_build_revert(unsigned modules, char *out, size_t cap) {
     for (i = 0; i < N(MODS); i++)
         if (m & MODS[i].bit) bf(&b, "rv \"" BK_DIR "tweak_tuner.%s.bak\" \"%s\"\n", MODS[i].name, MODS[i].label);
     if (!modules) bf(&b, "rv \"" BK_LEGACY "\" \"Backup lama (v1.5)\" q\nrm -f " BK_PROFILE "\n");
-    if (modules)     /* reset sebagian: hapus penanda hanya jika tak ada tweak aktif tersisa */
-        bf(&b, "if cat " BK_DIR "tweak_tuner*.bak 2>/dev/null | grep -q '^[^@]'; then echo \"Masih ada tweak aktif dari modul lain\"; "
+    if (modules)     /* reset sebagian: penanda profil dipertahankan selama masih ada backup modul lain */
+        bf(&b, "any=0; for f in " BK_DIR "tweak_tuner*.bak; do [ -s \"$f\" ] && any=1; done\n"
+               "if [ \"$any\" = 1 ]; then echo \"Masih ada tweak aktif dari modul lain\"; "
                "else device_config set_sync_disabled_for_tests none; rm -f " BK_PROFILE "; fi\n");
     else
         bf(&b, "if cat " BK_DIR "tweak_tuner*.bak 2>/dev/null | grep -q '^[^@]'; then echo \"Masih ada tweak aktif dari modul lain\"; "
