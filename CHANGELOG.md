@@ -1,3 +1,9 @@
+## v2.5
+- Overlay FPS baru: kartu HUD dengan status (LANCAR/CUKUP/BERAT/TUNGGU), baris API dan GPU, grafik riwayat 24 sampel.
+- Overlay FPS bisa digeser dan tetap di dalam layar, ketuk untuk mode ringkas, dan tombol reset posisi di Pengaturan.
+- Pengaturan FPS: badge status, switch mode ringkas, dan tombol reset posisi.
+- Perbaikan kompilasi build: pakai `Display.DEFAULT_DISPLAY`.
+
 ## v2.4
 - FPS dan skala resolusi dipilih dari daftar yang mengikuti layar aktif (tidak melebihi kemampuan layar).
 - Tambah ukuran layar WQHD+ (sisi pendek 1440) dengan batas 150% panel.
