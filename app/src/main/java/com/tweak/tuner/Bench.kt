@@ -29,12 +29,26 @@ object Bench {
     fun gpuPct(v: Int) = (v.toFloat() / GPU_MAX * 100f).coerceIn(0f, 100f)
     fun ramPct(v: Long) = (v.toFloat() / RAM_MAX * 100f).coerceIn(0f, 100f)
 
-    /** Jalankan benchmark. Panggil di thread latar (bukan UI). */
+    private const val DURATION_MS = 30_000L
+
+    /** Jalankan benchmark 30 detik. Hasil = rata-rata semua sampel. Panggil di thread latar (bukan UI). */
     fun run(): Values {
-        val cpu = try { Native.benchCpu() } catch (e: Throwable) { 0L }
-        val ram = try { Native.benchRam() } catch (e: Throwable) { 0L }
-        val gpu = try { gpuFps() } catch (e: Throwable) { 0 }
-        return Values(cpu, gpu, ram)
+        val gpuOut = IntArray(1)
+        val gpuThread = Thread {
+            gpuOut[0] = try { gpuFps(DURATION_MS) } catch (e: Throwable) { 0 }
+        }
+        gpuThread.start()
+        val end = SystemClock.elapsedRealtime() + DURATION_MS
+        var cpuSum = 0.0; var cpuN = 0
+        var ramSum = 0.0; var ramN = 0
+        while (SystemClock.elapsedRealtime() < end) {
+            try { val c = Native.benchCpu(); if (c > 0L) { cpuSum += c; cpuN++ } } catch (e: Throwable) { }
+            try { val r = Native.benchRam(); if (r > 0L) { ramSum += r; ramN++ } } catch (e: Throwable) { }
+        }
+        try { gpuThread.join(5000) } catch (e: InterruptedException) { }
+        val cpu = if (cpuN > 0) Math.round(cpuSum / cpuN) else 0L
+        val ram = if (ramN > 0) Math.round(ramSum / ramN) else 0L
+        return Values(cpu, gpuOut[0], ram)
     }
 
     fun load(c: Context): Saved? {
@@ -70,8 +84,8 @@ object Bench {
 
     fun fmtTime(at: Long) = SimpleDateFormat("d MMM, HH:mm", Locale("id", "ID")).format(Date(at))
 
-    /** GPU: gambar 1365 segitiga ke permukaan di luar layar selama 1,2 detik, hitung fps. */
-    private fun gpuFps(): Int {
+    /** GPU: gambar segitiga ke permukaan di luar layar, rata-rata fps tiap detik selama [durationMs]. */
+    private fun gpuFps(durationMs: Long): Int {
         val dpy = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
         if (dpy == EGL14.EGL_NO_DISPLAY) return 0
         val ver = IntArray(2)
@@ -126,14 +140,28 @@ object Bench {
                 GLES20.glClearColor(0f, 0f, 0f, 1f)
                 val t0 = SystemClock.elapsedRealtime()
                 var frames = 0
+                var total = 0L
+                var winStart = t0
+                var winSum = 0.0
+                var winN = 0
                 while (true) {
                     GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
                     GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
                     GLES20.glFinish()
                     frames++
-                    val dt = SystemClock.elapsedRealtime() - t0
-                    if (dt >= 1200) return (frames * 1000L / dt).toInt()
+                    total++
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - winStart >= 1000) {
+                        winSum += frames * 1000.0 / (now - winStart)
+                        winN++
+                        frames = 0
+                        winStart = now
+                    }
+                    if (now - t0 >= durationMs) break
                 }
+                val dt = SystemClock.elapsedRealtime() - t0
+                return if (winN > 0) Math.round(winSum / winN).toInt()
+                else if (dt > 0) (total * 1000L / dt).toInt() else 0
             } finally {
                 EGL14.eglMakeCurrent(dpy, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
                 EGL14.eglDestroyContext(dpy, ctx)

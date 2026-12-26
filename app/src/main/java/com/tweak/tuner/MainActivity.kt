@@ -20,6 +20,7 @@ import android.content.res.Configuration
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.provider.Settings
 import android.widget.BaseAdapter
@@ -79,6 +80,7 @@ class MainActivity : Activity() {
     // Info layar aktif (fisik = panel asli, active = nilai wm saat ini)
     private var physW = 0; private var physH = 0; private var physDpi = 0
     private var activeW = 0; private var activeH = 0; private var activeDpi = 0
+    private var refreshRates: List<Int> = emptyList()
     private lateinit var pbSel: ProgressBar
     private lateinit var etFps: EditText
     private lateinit var etScale: EditText
@@ -181,7 +183,8 @@ class MainActivity : Activity() {
     }
 
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(Night.wrap(newBase))
+        Night.apply(this, newBase)
+        super.attachBaseContext(newBase)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -237,9 +240,13 @@ class MainActivity : Activity() {
         etScale = header.findViewById(R.id.etScale)
         etSize = header.findViewById(R.id.etSize)
         etDpi = header.findViewById(R.id.etDpi)
-        // Ukuran/DPI diubah lewat daftar pilihan, bukan ketik manual
+        // FPS, skala, ukuran, DPI diubah lewat daftar pilihan, bukan ketik manual
+        etFps.isFocusable = false; etFps.isClickable = true; etFps.keyListener = null
+        etScale.isFocusable = false; etScale.isClickable = true; etScale.keyListener = null
         etSize.isFocusable = false; etSize.isClickable = true; etSize.keyListener = null
         etDpi.isFocusable = false; etDpi.isClickable = true; etDpi.keyListener = null
+        etFps.setOnClickListener { showFpsDialog() }
+        etScale.setOnClickListener { showScaleDialog() }
         etSize.setOnClickListener { showSizeDialog() }
         etDpi.setOnClickListener { showDpiDialog() }
         header.findViewById<View>(R.id.cardProfile).setOnClickListener { showProfileDialog() }
@@ -304,6 +311,7 @@ class MainActivity : Activity() {
 
         loadPrefs()
         fillWmFromDisplay()
+        fillFpsFromDisplay()
 
         footer.findViewById<Button>(R.id.btnAll).setOnClickListener { selected.addAll(items.map { it.pkg }); applyChecks() }
         footer.findViewById<Button>(R.id.btnNone).setOnClickListener { selected.clear(); applyChecks() }
@@ -934,6 +942,79 @@ class MainActivity : Activity() {
         if (etDpi.text.isBlank()) etDpi.setText(activeDpi.toString())
     }
 
+    /** Baca refresh rate yang didukung layar aktif (dibatasi 30-240 Hz). */
+    private fun loadRefreshInfo() {
+        val dm = getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+        val d = dm?.getDisplay(DisplayManager.DEFAULT_DISPLAY)
+        val rates = sortedSetOf<Int>()
+        d?.supportedModes?.forEach {
+            val hz = Math.round(it.refreshRate).toInt()
+            if (hz in 30..240) rates += hz
+        }
+        val curHz = d?.refreshRate?.let { Math.round(it).toInt() } ?: 0
+        if (curHz in 30..240) rates += curHz
+        if (rates.isEmpty()) {
+            @Suppress("DEPRECATION")
+            val legacy = (getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager)
+                .defaultDisplay.refreshRate
+            val hz = Math.round(legacy).toInt().coerceIn(60, 240)
+            rates += hz
+        }
+        refreshRates = rates.toList()
+    }
+
+    /** FPS awal mengikuti refresh rate maksimum layar aktif. */
+    private fun fillFpsFromDisplay() {
+        if (refreshRates.isEmpty()) loadRefreshInfo()
+        val max = refreshRates.maxOrNull() ?: 60
+        val cur = etFps.text.toString().trim().toIntOrNull()
+        if (cur == null || cur < 30 || cur > max) etFps.setText(max.toString())
+        val sc = etScale.text.toString().trim().replace(',', '.').toDoubleOrNull()
+        if (sc == null || sc < 0.30 || sc > 1.00) etScale.setText("1.00")
+    }
+
+    private fun showFpsDialog() {
+        if (refreshRates.isEmpty()) loadRefreshInfo()
+        val vals = refreshRates.toMutableList()
+        val max = vals.maxOrNull() ?: 60
+        val cur = etFps.text.toString().trim().toIntOrNull() ?: max
+        if (cur in 30..max && cur !in vals) { vals += cur; vals.sort() }
+        val opts = vals.map { hz ->
+            val note = when {
+                hz == max -> " · maks layar"
+                hz == 60 -> " · hemat baterai"
+                else -> ""
+            }
+            "$hz Hz$note"
+        }
+        val idx = vals.indexOf(cur).let { if (it < 0) vals.size - 1 else it }
+        AlertDialog.Builder(this).setTitle("Pilih FPS maks")
+            .setSingleChoiceItems(opts.toTypedArray(), idx) { d, i ->
+                etFps.setText(vals[i].toString()); d.dismiss()
+            }
+            .setNegativeButton("Batal", null).show()
+    }
+
+    private fun showScaleDialog() {
+        val pcts = listOf(100, 90, 80, 75, 67, 60, 50, 40, 30)
+        val vals = pcts.map { String.format(Locale.US, "%.2f", it / 100.0) }
+        val opts = pcts.mapIndexed { i, pct ->
+            val note = when (pct) {
+                100 -> " · resolusi asli"
+                50 -> " · paling ringan"
+                else -> ""
+            }
+            "$pct% (${vals[i]})$note"
+        }
+        val cur = etScale.text.toString().trim().replace(',', '.')
+        val idx = vals.indexOf(cur).let { if (it < 0) 0 else it }
+        AlertDialog.Builder(this).setTitle("Pilih skala resolusi")
+            .setSingleChoiceItems(opts.toTypedArray(), idx) { d, i ->
+                etScale.setText(vals[i]); d.dismiss()
+            }
+            .setNegativeButton("Batal", null).show()
+    }
+
     private fun parseWmSize(s: String): Pair<Int, Int>? {
         val m = Regex("""^(\d+)x(\d+)$""").matchEntire(s.trim())
         return m?.let { it.groupValues[1].toInt() to it.groupValues[2].toInt() }
@@ -971,14 +1052,16 @@ class MainActivity : Activity() {
         val shortSide = minOf(physW, physH)
         val longSide = maxOf(physW, physH)
         val portrait = physH >= physW
-        val standards = listOf("WQHD" to 1440, "FHD" to 1080, "HD" to 720, "SD" to 480)
+        val standards = listOf("WQHD+" to 1440, "FHD" to 1080, "HD" to 720, "SD" to 480)
         val opts = mutableListOf<String>()
         val vals = mutableListOf<Pair<Int, Int>>()
         opts += "Asli · ${physW}x${physH}"; vals += physW to physH
         for ((name, ts) in standards) {
-            if (ts >= shortSide) continue
+            // Jangan lebih dari 150% panel (batas aman wm), dan jangan duplikat pilihan lain.
+            if (ts * 100 > shortSide * 150) continue
             val ls = (longSide * ts / shortSide).let { if (it % 2 == 1) it + 1 else it }
             val (w, h) = if (portrait) ts to ls else ls to ts
+            if (vals.any { it.first == w && it.second == h }) continue
             opts += "$name · ${w}x${h}"; vals += w to h
         }
         val cur = etSize.text.toString().trim()
@@ -987,7 +1070,7 @@ class MainActivity : Activity() {
             .setSingleChoiceItems(opts.toTypedArray(), idx) { d, i ->
                 val (w, h) = vals[i]
                 etSize.setText("${w}x${h}")
-                val newDpi = (physDpi * vals[i].first / shortSide).coerceIn(120, 800)
+                val newDpi = (physDpi * minOf(w, h) / shortSide).coerceIn(120, 800)
                 etDpi.setText(newDpi.toString())
                 d.dismiss()
             }
@@ -996,10 +1079,14 @@ class MainActivity : Activity() {
 
     private fun showDpiDialog() {
         if (physDpi == 0) { loadWmInfo(); toast("Memuat info layar…"); return }
+        // DPI acuan mengikuti ukuran layar yang dipilih, supaya tidak terlalu kecil/ekstrem.
+        val physShort = minOf(physW, physH)
+        val selShort = parseWmSize(etSize.text.toString())?.let { minOf(it.first, it.second) } ?: physShort
+        val baseDpi = if (physShort > 0) (physDpi * selShort / physShort).coerceIn(120, 800) else physDpi
         val pcts = listOf(100, 90, 80, 75, 67, 50)
-        val opts = pcts.map { pct -> "${(physDpi * pct / 100).coerceIn(120, 800)} dpi (${pct}%)" }
-        val vals = pcts.map { (physDpi * it / 100).coerceIn(120, 800) }
-        val cur = etDpi.text.toString().trim().toIntOrNull() ?: physDpi
+        val opts = pcts.map { pct -> "${(baseDpi * pct / 100).coerceIn(120, 800)} dpi (${pct}%)" }
+        val vals = pcts.map { (baseDpi * it / 100).coerceIn(120, 800) }
+        val cur = etDpi.text.toString().trim().toIntOrNull() ?: baseDpi
         val idx = vals.indexOf(cur).let { if (it < 0) 0 else it }
         AlertDialog.Builder(this).setTitle("Pilih DPI")
             .setSingleChoiceItems(opts.toTypedArray(), idx) { d, i ->
@@ -1276,7 +1363,7 @@ class MainActivity : Activity() {
     private fun runHomeBench() {
         btnHomeBench.isEnabled = false
         btnHomeBench.text = "Menguji…"
-        tvHomeBenchNote.text = "Sedang menguji CPU, GPU, dan RAM (5–10 detik)…"
+        tvHomeBenchNote.text = "Sedang menguji CPU, GPU, dan RAM (30 detik)…"
         Thread {
             val v = try { Bench.run() } catch (e: Throwable) {
                 DebugLog.d("benchmark gagal: ${e.javaClass.simpleName}: ${e.message}")
@@ -1571,12 +1658,13 @@ class MainActivity : Activity() {
         btnTheme.setColorFilter(getColor(R.color.t_on_surface))
         btnTheme.isClickable = true
         btnTheme.setOnClickListener {
-            val darkNow = when (prefs.getInt("ikuti sistem", 0)) {
-                1 -> false
-                2 -> true
-                else -> isDark()
+            val curMode = prefs.getInt(Night.KEY, 0)
+            val goDark = when (curMode) {
+                1 -> true
+                2 -> false
+                else -> !isDark()
             }
-            prefs.edit().putInt("ikuti sistem", if (darkNow) 1 else 2)
+            prefs.edit().putInt(Night.KEY, if (goDark) 2 else 1)
                 .putInt("page_restore", page).commit()
             recreate()
         }
@@ -1853,7 +1941,7 @@ class MainActivity : Activity() {
         val rgTheme = findViewById<RadioGroup>(R.id.rgTheme)
         
         // 1. Gunakan key yang SAMA persis dengan yang ada di Night.wrap ("ikuti sistem")
-        val themeKey = "ikuti sistem"
+        val themeKey = Night.KEY
         val cur = prefs.getInt(themeKey, 0) // 0 = default (ikuti sistem)
         
         listOf("Ikuti sistem", "Terang", "Gelap").forEachIndexed { i, n ->
