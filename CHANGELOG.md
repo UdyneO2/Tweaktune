@@ -1,3 +1,28 @@
+## v3.2
+- **Fix Bug Overlay FPS Memenuhi Layar (`OverlayService.kt`)**:
+  - Akar masalah: `accent` memakai `MATCH_PARENT` di dalam `FrameLayout` dengan window `WRAP_CONTENT`, sehingga Android merentangkan HUD setinggi seluruh layar.
+  - Perbaikan: Hapus child `accent` ber-`MATCH_PARENT` dan gambar garis aksen sebagai rounded pill bar di `dispatchDraw()`, memastikan **tidak ada** `MATCH_PARENT` di dalam overlay. Tinggi HUD kini pas mengikuti konten (~38dp ringkas / ~78dp penuh).
+- **Versi**: dinaikkan ke `v3.2` (`versionCode = 32`).
+
+## v3.1
+- **Fix UI & Logika FPS Counter (`OverlayService.kt`)**:
+  - Mode ringkas kini benar-benar hanya menampilkan angka FPS + satuan kecil (`tvTier`, `tvSub`, dan `spark` disembunyikan, lebar mengecil rapi).
+  - Sparkline diperlebar (`152dp × 22dp`) dengan area isi transparan halus & border kartu mengikuti warna status (`LANCAR`/`CUKUP`/`BERAT`).
+  - Fix data race `hist` antar thread UI & background via snapshot `@Volatile lastHist`.
+  - Fix riwayat sparkline ikut terhapus saat `nofocus` sesaat (misal tarik panel notifikasi).
+  - Fix callback UI setelah `onDestroy()` (`ui.removeCallbacksAndMessages(null)`) dan tambah `onStateChanged` agar switch & badge di Setelan selalu sinkron.
+- **Fix Lonjakan FPS `timestats` (`tweak_core.c`)**: Reset `ptf`/`pup` saat berganti game, batasi `d <= 240`, dan hanya perbarui `prev` saat `vv > 0`.
+- **Fix Kebocoran Memori/Handle (`Bench.kt` & `UpdateManager.kt`)**: Hapus VBO & program GLES di blok `finally` pada `Bench.kt`, cegah leak `BroadcastReceiver` di `UpdateManager.kt`, dan pastikan callback `UpdateManager.check` selalu berjalan di main thread.
+- **Versi**: dinaikkan ke `v3.1` (`versionCode = 31`).
+
+## v3.0
+- **Perombakan Total UI**: beralih dari gaya monokrom kotak (`0dp`) ke **Obsidian Slate & Precision Teal (Material 3)** berdasarkan evaluasi gabungan UI UX Pro Max, Impeccable, Taste Skill, jakubkrehel/skills, dan Anthropic `frontend-design`.
+- **Palet Terang & Gelap Baru**: Mode terang *Cool Porcelain* (`#F4F6F9` / `#0F766E`) dan mode gelap *Midnight Obsidian* (`#0B0F17` / `#2DD4BF`) dengan kontras WCAG ≥ 4.5:1.
+- **Geometri & Komponen Modern**: kartu `18dp`, tombol `14dp` dengan ripple halus, floating dock navigasi kapsul `28dp` dengan elevasi, pill badge/chip `999dp`, progress bar `6dp`.
+- **GaugeView & HUD FPS Presisi**: gauge dengan 12 tick marks halus + angka tabular (`tnum`), overlay FPS kaca obsidian (`#E60B0F17`) dengan border teal tipis.
+- **Tetap Ultra-Ringan**: 0 dependency tambahan (hanya `dev.rikka.shizuku:api` & `provider`).
+- **Versi**: default dinaikkan ke `v3.0` (`versionCode = 30`).
+
 ## v2.5
 - Overlay FPS baru: kartu HUD dengan status (LANCAR/CUKUP/BERAT/TUNGGU), baris API dan GPU, grafik riwayat 24 sampel.
 - Overlay FPS bisa digeser dan tetap di dalam layar, ketuk untuk mode ringkas, dan tombol reset posisi di Pengaturan.

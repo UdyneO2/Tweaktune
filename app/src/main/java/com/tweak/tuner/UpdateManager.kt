@@ -42,6 +42,7 @@ object UpdateManager {
     )
 
     @Volatile private var last: Release? = null
+    @Volatile private var activeReceiver: BroadcastReceiver? = null
 
     fun currentVersion(c: Context): String = try {
         c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: "0"
@@ -130,7 +131,7 @@ object UpdateManager {
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         if (!force && now - prefs.getLong("update_check_at", 0L) < 6L * 3600L * 1000L) {
-            cb?.invoke(release(app))
+            Handler(Looper.getMainLooper()).post { cb?.invoke(release(app)) }
             return
         }
         Thread {
@@ -171,7 +172,7 @@ object UpdateManager {
             override fun onReceive(c: Context, i: Intent) {
                 val doneId = i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
                 if (doneId != id) return
-                try { app.unregisterReceiver(this) } catch (e: Exception) { }
+                try { app.unregisterReceiver(this) } catch (e: Exception) { }; if (activeReceiver === this) activeReceiver = null
                 if (!isDownloadOk(dm, id)) {
                     DebugLog.d("update: unduhan gagal")
                     notifyPlain(app, NOTIF_FAILED, "Unduhan gagal", "Buka aplikasi untuk mencoba lagi.")
@@ -190,6 +191,8 @@ object UpdateManager {
             }
         }
         try {
+            activeReceiver?.let { try { app.unregisterReceiver(it) } catch (_: Exception) {} }
+            activeReceiver = rc
             if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(rc, filter, Context.RECEIVER_EXPORTED)
             else app.registerReceiver(rc, filter)
         } catch (e: Exception) {

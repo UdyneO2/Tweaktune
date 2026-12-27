@@ -119,6 +119,7 @@ object Bench {
                 val vs = "attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }"
                 val fs = "precision mediump float; void main() { gl_FragColor = vec4(0.78, 0.95, 0.21, 1.0); }"
                 val prog = program(vs, fs) ?: return 0
+                val vbo = IntArray(1)
                 val count = 4096
                 val buf = ByteBuffer.allocateDirect(count * 2 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
                 var i = 0
@@ -128,7 +129,6 @@ object Bench {
                     i++
                 }
                 buf.position(0)
-                val vbo = IntArray(1)
                 GLES20.glGenBuffers(1, vbo, 0)
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo[0])
                 GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, count * 2 * 4, buf, GLES20.GL_STATIC_DRAW)
@@ -163,6 +163,8 @@ object Bench {
                 return if (winN > 0) Math.round(winSum / winN).toInt()
                 else if (dt > 0) (total * 1000L / dt).toInt() else 0
             } finally {
+                try { GLES20.glDeleteBuffers(1, vbo, 0) } catch (_: Throwable) {}
+                try { GLES20.glDeleteProgram(prog) } catch (_: Throwable) {}
                 EGL14.eglMakeCurrent(dpy, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
                 EGL14.eglDestroyContext(dpy, ctx)
                 EGL14.eglDestroySurface(dpy, surf)

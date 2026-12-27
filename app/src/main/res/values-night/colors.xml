@@ -1,25 +1,25 @@
 <resources>
-    <!-- Tema gelap: Minimalism & Swiss (monokrom) -->
-    <color name="t_surface">#121212</color>
-    <color name="t_card">#1E1E1E</color>
-    <color name="t_on_surface">#FFFFFF</color>
-    <color name="t_on_variant">#A6A6A6</color>
-    <color name="t_outline">#333333</color>
-    <color name="t_primary">#FFFFFF</color>
-    <color name="t_on_primary">#000000</color>
-    <color name="t_container">#2A2A2A</color>
-    <color name="t_on_container">#FFFFFF</color>
-    <color name="t_ok">#81C784</color>
-    <color name="t_on_ok">#000000</color>
-    <color name="t_accent_text">#FFFFFF</color>
-    <color name="fab_peach">#FFFFFF</color>
-    <color name="fab_icon">#000000</color>
-    <color name="fab_panel">#1E1E1E</color>
-    <color name="fab_btn">#2A2A2A</color>
-    <color name="fab_on_brown">#FFFFFF</color>
-    <color name="fab_scrim">#B3000000</color>
-    <color name="bench_up">#81C784</color>
-    <color name="bench_down">#EF9A9A</color>
-    <color name="bench_neutral">#A6A6A6</color>
-    <color name="bench_ram">#A6A6A6</color>
+    <!-- v3.0 Tema Gelap: Obsidian Slate & Luminous Teal (Material 3) -->
+    <color name="t_surface">#0B0F17</color>
+    <color name="t_card">#131B26</color>
+    <color name="t_on_surface">#F1F5F9</color>
+    <color name="t_on_variant">#94A3B8</color>
+    <color name="t_outline">#223044</color>
+    <color name="t_primary">#2DD4BF</color>
+    <color name="t_on_primary">#042F2E</color>
+    <color name="t_container">#1A2636</color>
+    <color name="t_on_container">#E2E8F0</color>
+    <color name="t_ok">#34D399</color>
+    <color name="t_on_ok">#022C22</color>
+    <color name="t_accent_text">#2DD4BF</color>
+    <color name="fab_peach">#2DD4BF</color>
+    <color name="fab_icon">#042F2E</color>
+    <color name="fab_panel">#192231</color>
+    <color name="fab_btn">#1E2B3D</color>
+    <color name="fab_on_brown">#F1F5F9</color>
+    <color name="fab_scrim">#B305080F</color>
+    <color name="bench_up">#34D399</color>
+    <color name="bench_down">#F87171</color>
+    <color name="bench_neutral">#94A3B8</color>
+    <color name="bench_ram">#60A5FA</color>
 </resources>

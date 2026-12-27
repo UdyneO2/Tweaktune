@@ -1189,10 +1189,10 @@ class MainActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.bg_card)
-            setPadding(dp(12), dp(12), dp(12), dp(10))
+            setPadding(dp(16), dp(15), dp(16), dp(14))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8) }
+            ).apply { topMargin = dp(10) }
         }
         card.addView(TextView(this).apply {
             text = title; textSize = 15f; typeface = Typeface.DEFAULT_BOLD
@@ -1632,6 +1632,13 @@ class MainActivity : Activity() {
         "AdGuard · dns.adguard.com" to "dns.adguard.com", "Kustom" to "custom"
     )
     private val CHANGELOG =
+        "3.2  Fix bug overlay FPS memenuhi tinggi layar (hapus MATCH_PARENT pada accent bar, ganti ke rounded pill bar via dispatchDraw).\n" +
+        "3.1  Fix logika & UI FPS counter (mode ringkas sejati, sparkline filled, thread-safety), fix lonjakan FPS timestats saat ganti game, fix kebocoran GL di Bench & BroadcastReceiver di UpdateManager, sinkronisasi status overlay.\n" +
+        "3.0  Perombakan total UI: tema Obsidian Slate & Precision Teal (Material 3), sudut kartu 18dp, dock navigasi kapsul mengambang, gauge dengan tick presisi, HUD FPS kaca obsidian, tetap super ringan tanpa library tambahan.\n" +
+        "2.5  Overlay FPS HUD baru (status, API/GPU, grafik 24 sampel), bisa digeser dan mode ringkas.\n" +
+        "2.4  Daftar FPS/skala mengikuti layar, WQHD+, benchmark 30 detik, perbaikan reset renderer.\n" +
+        "2.3  Pilihan ukuran layar & DPI otomatis sesuai rasio panel.\n" +
+        "2.2  Modul performa tetap, GOS, refresh rate global, One UI performa, blur off.\n" +
         "2.0  Pembaruan dalam aplikasi lewat GitHub Release dengan notifikasi, FAB di tengah dengan menu ukuran layar & DPI, tema terang diperbaiki.\n" +
         "1.9  Navigasi bawah 4 halaman (Script, Terminal, Tentang, Setelan), tombol tema malam, DNS, perbaikan status profil dan FPS counter (Android 14+).\n" +
         "1.8  Profil lewat card + status aktif, mode debug, satu card game.\n" +
@@ -1698,7 +1705,7 @@ class MainActivity : Activity() {
             findViewById<ImageView>(ic).setColorFilter(c)
             findViewById<TextView>(tx).setTextColor(c)
         }
-        when (p) { 1 -> loadScripts(); 3 -> fillAbout(); 4 -> loadDnsState() }
+        when (p) { 1 -> loadScripts(); 3 -> fillAbout(); 4 -> { loadDnsState(); updateFpsSettingsUi() } }
     }
 
     @Suppress("DEPRECATION")
@@ -1989,6 +1996,7 @@ class MainActivity : Activity() {
         swFpsCompact = swc
         swc.isChecked = prefs.getBoolean("ov_compact", false)
         swc.setOnCheckedChangeListener { _, on ->
+            if (syncingFps) return@setOnCheckedChangeListener
             prefs.edit().putBoolean("ov_compact", on).apply()
             if (OverlayService.running) OverlayService.reload(this)
         }
@@ -1999,6 +2007,7 @@ class MainActivity : Activity() {
             if (OverlayService.running) OverlayService.resetPosition(this)
             toast("Posisi overlay diatur ulang")
         }
+        OverlayService.onStateChanged = { runOnUiThread { updateFpsSettingsUi() } }
         updateFpsSettingsUi()
         // lainnya
         val swDebug = findViewById<Switch>(R.id.swDebug)
@@ -2023,8 +2032,11 @@ class MainActivity : Activity() {
 
     private fun updateFpsSettingsUi() {
         val on = OverlayService.running
+        syncingFps = true
+        swFps?.isChecked = on
         tvFpsState?.text = if (on) "Aktif" else "Nonaktif"
-        swFpsCompact?.let { it.isChecked = prefs.getBoolean("ov_compact", false) }
+        swFpsCompact?.isChecked = prefs.getBoolean("ov_compact", false)
+        syncingFps = false
         swFpsCompact?.isEnabled = on
         swFpsCompact?.alpha = if (on) 1f else 0.5f
         btnFpsReset?.isEnabled = on
