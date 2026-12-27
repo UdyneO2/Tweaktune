@@ -4,9 +4,9 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
-// Versi bisa di-override dari CI: -PversionName=3.2 -PversionCode=32
-val vName = (project.findProperty("versionName") as String?) ?: "3.2"
-val vCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 32
+// Versi bisa di-override dari CI: -PversionName=3.3 -PversionCode=33
+val vName = (project.findProperty("versionName") as String?) ?: "3.3"
+val vCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 33
 
 android {
     namespace = "com.tweak.tuner"

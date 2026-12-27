@@ -368,10 +368,7 @@ class OverlayService : Service() {
 
     private fun loop() {
         var started = false
-        val poll = "#nolog
-echo 1 > $HB
-cat $OUT 2>/dev/null
-"
+        val poll = "#nolog\necho 1 > $HB\ncat $OUT 2>/dev/null\n"
         while (alive) {
             val s = ShellHub.get(applicationContext)
             if (s == null) {
@@ -390,25 +387,14 @@ cat $OUT 2>/dev/null
                         showFps(emptyList(), null, "TUNGGU", C_BAD, "Native gagal dimuat")
                         break
                     }
-                    val r = s.exec("#nolog
-" +
-                        "echo 1 > $HB
-" +
-                        "if [ -f $PID ] && kill -0 \$(cat $PID) 2>/dev/null; then echo started; else
-" +
-                        "cat > $SCRIPT <<'TT_MON_EOF'
-$sc
-TT_MON_EOF
-" +
-                        "rm -f $STOP
-" +
-                        "S=""; command -v setsid >/dev/null 2>&1 && S=setsid
-" +
-                        "( \$S sh $SCRIPT </dev/null >/dev/null 2>&1 & ) </dev/null >/dev/null 2>&1
-" +
-                        "echo started
-fi
-")
+                    val r = s.exec("#nolog\n" +
+                        "echo 1 > $HB\n" +
+                        "if [ -f $PID ] && kill -0 \$(cat $PID) 2>/dev/null; then echo started; else\n" +
+                        "cat > $SCRIPT <<'TT_MON_EOF'\n$sc\nTT_MON_EOF\n" +
+                        "rm -f $STOP\n" +
+                        "S=\"\"; command -v setsid >/dev/null 2>&1 && S=setsid\n" +
+                        "( \$S sh $SCRIPT </dev/null >/dev/null 2>&1 & ) </dev/null >/dev/null 2>&1\n" +
+                        "echo started\nfi\n")
                     started = r.contains("started")
                     DebugLog.d("overlay: start monitor -> ${if (started) "ok" else "gagal: ${r.take(120)}"}")
                     if (!started) {
@@ -422,12 +408,8 @@ fi
                     showFps(lastHist, null, "TUNGGU", C_MUTED, "Menunggu data monitor")
                     updateNotification("Menunggu data monitor")
                     if (++noLine == 4) {
-                        val d = s.exec("#nolog
-ls -l $D 2>&1 | grep tt_fps
-[ -f $PID ] && kill -0 \$(cat $PID) 2>&1 && echo monitor-hidup || echo monitor-mati
-")
-                        DebugLog.d("overlay: tidak ada keluaran monitor
-${d.trim().take(400)}")
+                        val d = s.exec("#nolog\nls -l $D 2>&1 | grep tt_fps\n[ -f $PID ] && kill -0 \$(cat $PID) 2>&1 && echo monitor-hidup || echo monitor-mati\n")
+                        DebugLog.d("overlay: tidak ada keluaran monitor\n${d.trim().take(400)}")
                         started = false; noLine = 0
                     }
                 } else {
@@ -436,7 +418,6 @@ ${d.trim().take(400)}")
                     logFps(p)
                     val pkgOut = p.getOrElse(0) { "" }
                     val noteOut = p.getOrElse(6) { "" }
-                    // Hanya reset riwayat jika berpindah ke aplikasi valid lain (bukan nofocus sementara seperti panel notifikasi).
                     if (pkgOut.isNotEmpty() && pkgOut != lastPkg) {
                         lastPkg = pkgOut
                         hist.clear()
@@ -488,16 +469,11 @@ ${d.trim().take(400)}")
         if (!Regex("^[A-Za-z0-9_.]+$").matches(pkg)) return
         val l = layer.replace("'", "")
         try {
-            val out = s.exec("#nolog
-" +
-                "echo '--- latency'; dumpsys SurfaceFlinger --latency '$l' </dev/null 2>&1 | head -n 4
-" +
-                "echo '--- timestats'; dumpsys SurfaceFlinger --timestats -dump </dev/null 2>&1 | grep -E 'layerName|packageName|totalFrames' | grep -F -A2 '$pkg' | head -n 9
-" +
-                "echo '--- layer'; dumpsys SurfaceFlinger --list </dev/null 2>&1 | grep -F '$pkg' | head -n 5
-")
-            DebugLog.d("fps diagnosis $pkg:
-${out.trim().take(700)}")
+            val out = s.exec("#nolog\n" +
+                "echo '--- latency'; dumpsys SurfaceFlinger --latency '$l' </dev/null 2>&1 | head -n 4\n" +
+                "echo '--- timestats'; dumpsys SurfaceFlinger --timestats -dump </dev/null 2>&1 | grep -E 'layerName|packageName|totalFrames' | grep -F -A2 '$pkg' | head -n 9\n" +
+                "echo '--- layer'; dumpsys SurfaceFlinger --list </dev/null 2>&1 | grep -F '$pkg' | head -n 5\n")
+            DebugLog.d("fps diagnosis $pkg:\n${out.trim().take(700)}")
         } catch (e: Exception) { DebugLog.d("fps diagnosis gagal: ${e.message}") }
     }
 
@@ -564,8 +540,7 @@ ${out.trim().take(700)}")
         box = null
         onStateChanged?.invoke()
         val s = ShellHub.svc
-        if (s != null) Thread { try { s.exec("#nolog
-touch $STOP") } catch (e: Exception) {} }.start()
+        if (s != null) Thread { try { s.exec("#nolog\ntouch $STOP") } catch (e: Exception) {} }.start()
         super.onDestroy()
     }
 }

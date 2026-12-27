@@ -1632,6 +1632,7 @@ class MainActivity : Activity() {
         "AdGuard · dns.adguard.com" to "dns.adguard.com", "Kustom" to "custom"
     )
     private val CHANGELOG =
+        "3.3  Fix error kompilasi Kotlin (scope vbo/prog di Bench.kt dan escape string newline di OverlayService.kt).\n" +
         "3.2  Fix bug overlay FPS memenuhi tinggi layar (hapus MATCH_PARENT pada accent bar, ganti ke rounded pill bar via dispatchDraw).\n" +
         "3.1  Fix logika & UI FPS counter (mode ringkas sejati, sparkline filled, thread-safety), fix lonjakan FPS timestats saat ganti game, fix kebocoran GL di Bench & BroadcastReceiver di UpdateManager, sinkronisasi status overlay.\n" +
         "3.0  Perombakan total UI: tema Obsidian Slate & Precision Teal (Material 3), sudut kartu 18dp, dock navigasi kapsul mengambang, gauge dengan tick presisi, HUD FPS kaca obsidian, tetap super ringan tanpa library tambahan.\n" +

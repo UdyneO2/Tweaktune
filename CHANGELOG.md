@@ -1,3 +1,9 @@
+## v3.3
+- **Fix Kompilasi Kotlin (`Bench.kt`)**: Pindahkan deklarasi `prog` dan `vbo` ke luar blok `try` agar terjangkau di `finally` (`if (vbo[0] != 0)` / `if (prog != 0)`).
+- **Fix Kompilasi Kotlin (`OverlayService.kt`)**: Perbaiki karakter newline mentah di dalam literal string shell (`poll`, `start monitor`, `diagnosis`, `onDestroy`) menjadi escape `\n` dan `\$` yang valid.
+- **Verifikasi**: Seluruh file `.kt` lolos pengecekan string literal tertutup (0 error).
+- **Versi**: dinaikkan ke `v3.3` (`versionCode = 33`).
+
 ## v3.2
 - **Fix Bug Overlay FPS Memenuhi Layar (`OverlayService.kt`)**:
   - Akar masalah: `accent` memakai `MATCH_PARENT` di dalam `FrameLayout` dengan window `WRAP_CONTENT`, sehingga Android merentangkan HUD setinggi seluruh layar.

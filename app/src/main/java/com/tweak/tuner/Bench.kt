@@ -115,11 +115,12 @@ object Bench {
                 EGL14.eglDestroySurface(dpy, surf)
                 return 0
             }
+            var prog = 0
+            val vbo = IntArray(1)
             try {
                 val vs = "attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }"
                 val fs = "precision mediump float; void main() { gl_FragColor = vec4(0.78, 0.95, 0.21, 1.0); }"
-                val prog = program(vs, fs) ?: return 0
-                val vbo = IntArray(1)
+                prog = program(vs, fs) ?: return 0
                 val count = 4096
                 val buf = ByteBuffer.allocateDirect(count * 2 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
                 var i = 0
@@ -163,8 +164,8 @@ object Bench {
                 return if (winN > 0) Math.round(winSum / winN).toInt()
                 else if (dt > 0) (total * 1000L / dt).toInt() else 0
             } finally {
-                try { GLES20.glDeleteBuffers(1, vbo, 0) } catch (_: Throwable) {}
-                try { GLES20.glDeleteProgram(prog) } catch (_: Throwable) {}
+                if (vbo[0] != 0) try { GLES20.glDeleteBuffers(1, vbo, 0) } catch (_: Throwable) {}
+                if (prog != 0) try { GLES20.glDeleteProgram(prog) } catch (_: Throwable) {}
                 EGL14.eglMakeCurrent(dpy, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
                 EGL14.eglDestroyContext(dpy, ctx)
                 EGL14.eglDestroySurface(dpy, surf)
