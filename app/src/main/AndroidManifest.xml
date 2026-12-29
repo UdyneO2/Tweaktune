@@ -35,6 +35,15 @@
                 android:value="Overlay penghitung FPS yang diperbarui terus saat game berjalan"/>
         </service>
 
+        <service
+            android:name=".AutoProfileService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Profil otomatis per game yang memantau aplikasi di depan"/>
+        </service>
+
         <activity
             android:name=".SetupActivity"
             android:exported="true">

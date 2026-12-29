@@ -122,6 +122,8 @@ class MainActivity : Activity() {
     private var swFpsCompact: Switch? = null
     private var btnFpsReset: Button? = null
     private var syncingFps = false
+    private var swAutoProfile: Switch? = null
+    private var tvAutoState: TextView? = null
 
     // ───── State ─────
     private var items: List<App> = emptyList()
@@ -142,6 +144,7 @@ class MainActivity : Activity() {
     @Volatile private var rdBusy = false
     private val rdKv = hashMapOf<String, String>()
     private val rend = linkedMapOf<String, Int>()   // pkg -> renderer pilihan eksplisit
+    private val gameProfiles = linkedMapOf<String, Int>()   // pkg -> profil saat game dibuka
 
     private val handler = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("tweak", Context.MODE_PRIVATE) }
@@ -324,7 +327,7 @@ class MainActivity : Activity() {
         buildModuleCards()
         list.setOnItemLongClickListener { _, _, pos, _ ->
             val i = pos - list.headerViewsCount
-            if (i in items.indices) pickRenderer(listOf(items[i].pkg), items[i].label)
+            if (i in items.indices) showGameMenu(items[i].pkg, items[i].label)
             true
         }
 
@@ -372,6 +375,11 @@ class MainActivity : Activity() {
         super.onResume()
         swFps?.let { syncingFps = true; it.isChecked = OverlayService.running; syncingFps = false }
         updateFpsSettingsUi()
+        if (prefs.getBoolean(AutoProfileService.KEY_ENABLED, false) && !AutoProfileService.running) {
+            try { AutoProfileService.start(this) } catch (e: Exception) { }
+        }
+        updateAutoProfileUi()
+        handler.postDelayed({ updateAutoProfileUi() }, 500)
         showHomeBench()
         if (prefs.getBoolean("update_install_pending", false) &&
             (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())) {
@@ -422,6 +430,7 @@ class MainActivity : Activity() {
 
     // ───── Profil aktif ─────
     private fun profileName(p: Int) = when (p) { Native.GAMING -> "Gaming"; Native.DAILY -> "Harian"; else -> "Standar (bawaan sistem)" }
+    private fun profileShort(p: Int) = when (p) { Native.GAMING -> "Gaming"; Native.DAILY -> "Harian"; else -> "Standar" }
 
     private fun showProfileDialog() {
         val ps = listOf(Native.GAMING, Native.DAILY, Native.STANDARD)
@@ -1509,6 +1518,36 @@ class MainActivity : Activity() {
         if (s != null) go(s) else if (!quiet) withService { go(it) }
     }
 
+    /** Tekan lama game: pilih renderer atau profil otomatis untuk game itu. */
+    private fun showGameMenu(pkg: String, label: String) {
+        val r = rend[pkg]?.let { Native.RENDERER_LABELS.getOrNull(it) } ?: "Bawaan sistem"
+        val gp = gameProfiles[pkg]?.let { profileShort(it) } ?: "Tidak diatur"
+        val menu = arrayOf("Renderer · $r", "Profil otomatis · $gp")
+        AlertDialog.Builder(this).setTitle(label)
+            .setItems(menu) { _, which ->
+                if (which == 0) pickRenderer(listOf(pkg), label) else pickGameProfile(pkg, label)
+            }
+            .setNegativeButton("Tutup", null).show()
+    }
+
+    /** Profil yang diterapkan saat game dibuka. Hapus = game tidak diatur. */
+    private fun pickGameProfile(pkg: String, label: String) {
+        val ps = listOf(Native.GAMING, Native.DAILY, Native.STANDARD)
+        val cur = gameProfiles[pkg]
+        val labels = ps.map { (if (it == cur) "●  " else "     ") + profileShort(it) }
+        AlertDialog.Builder(this).setTitle("Profil saat dibuka: $label")
+            .setItems(labels.toTypedArray()) { _, i ->
+                gameProfiles[pkg] = ps[i]
+                savePrefs(); refreshRows(); updateAutoProfileUi()
+                toast("${profileShort(ps[i])} untuk $label")
+            }
+            .setNeutralButton("Hapus") { _, _ ->
+                gameProfiles.remove(pkg)
+                savePrefs(); refreshRows(); updateAutoProfileUi()
+            }
+            .setNegativeButton("Batal", null).show()
+    }
+
     /** Dialog pilih renderer untuk satu game (tahan lama) atau banyak game (tombol Atur). */
     private fun pickRenderer(pkgs: List<String>, title: String) {
         if (!rdDetected) { detectRenderers(false) { if (rdDetected) pickRenderer(pkgs, title) }; return }
@@ -1583,6 +1622,7 @@ class MainActivity : Activity() {
             val r = rend[a.pkg]
             val tags = mutableListOf<String>()
             if (r != null) tags += Native.RENDERER_LABELS[r]
+            gameProfiles[a.pkg]?.let { tags += "Auto " + profileShort(it) }
             if (sel) tags += "Overlay + FPS"
             v.findViewById<TextView>(R.id.sub).text =
                 a.pkg + if (tags.isNotEmpty()) " · " + tags.joinToString(" · ") else ""
@@ -1593,12 +1633,33 @@ class MainActivity : Activity() {
     }
 
     // ───── Simpan/muat pengaturan ─────
-    private fun savePrefs() = prefs.edit()
-        .putString("fps", etFps.text.toString()).putString("scale", etScale.text.toString())
-        .putString("size", etSize.text.toString()).putString("dpi", etDpi.text.toString())
-        .putInt("profile", currentProfile())
-        .putString("rend", rend.entries.joinToString(",") { "${it.key}=${it.value}" })
-        .putStringSet("games", selected.toSet()).apply()
+    /** Nilai wm yang dikirim saat apply: 0 bila sama dengan layar aktif. Disimpan untuk service. */
+    private fun wmValues(): Triple<Int, Int, Int> {
+        val selDpi = etDpi.text.toString().trim().toIntOrNull() ?: 0
+        val dpi = if (selDpi > 0 && selDpi != activeDpi) selDpi else 0
+        var w = 0; var h = 0
+        val size = etSize.text.toString().trim()
+        if (size.isNotEmpty()) {
+            val m = Regex("""^(\d{3,4})[xX](\d{3,4})$""").matchEntire(size)
+            if (m != null) {
+                val sw = m.groupValues[1].toInt(); val sh = m.groupValues[2].toInt()
+                if (activeW > 0 && (sw != activeW || sh != activeH)) { w = sw; h = sh }
+            }
+        }
+        return Triple(w, h, dpi)
+    }
+
+    private fun savePrefs(): android.content.SharedPreferences.Editor {
+        val (w, h, dpi) = wmValues()
+        return prefs.edit()
+            .putString("fps", etFps.text.toString()).putString("scale", etScale.text.toString())
+            .putString("size", etSize.text.toString()).putString("dpi", etDpi.text.toString())
+            .putInt("profile", currentProfile())
+            .putString("rend", rend.entries.joinToString(",") { "${it.key}=${it.value}" })
+            .putString("game_profiles", gameProfiles.entries.joinToString(",") { "${it.key}=${it.value}" })
+            .putInt("wm_w", w).putInt("wm_h", h).putInt("wm_dpi", dpi)
+            .putStringSet("games", selected.toSet()).apply()
+    }
 
     private fun loadPrefs() {
         etFps.setText(prefs.getString("fps", "120")); etScale.setText(prefs.getString("scale", "1.00"))
@@ -1608,6 +1669,11 @@ class MainActivity : Activity() {
             val kv = it.split('=')
             val v = kv.getOrNull(1)?.toIntOrNull()
             if (kv.size == 2 && v != null && v in Native.RENDERER_NAMES.indices) rend[kv[0]] = v
+        }
+        prefs.getString("game_profiles", "")?.split(',')?.forEach {
+            val kv = it.split('=')
+            val v = kv.getOrNull(1)?.toIntOrNull()
+            if (kv.size == 2 && v != null && v in Native.GAMING..Native.STANDARD) gameProfiles[kv[0]] = v
         }
         selected.addAll(prefs.getStringSet("games", emptySet()) ?: emptySet())
     }
@@ -2000,6 +2066,23 @@ class MainActivity : Activity() {
             toast("Posisi overlay diatur ulang")
         }
         updateFpsSettingsUi()
+        // Profil otomatis per game
+        val swA = findViewById<Switch>(R.id.swAutoProfile)
+        swAutoProfile = swA
+        tvAutoState = findViewById(R.id.tvAutoState)
+        swA.isChecked = AutoProfileService.running
+        swA.setOnCheckedChangeListener { _, on ->
+            prefs.edit().putBoolean(AutoProfileService.KEY_ENABLED, on).apply()
+            if (on) {
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 9)
+                try { AutoProfileService.start(this) } catch (e: Exception) { toast("Gagal memulai: ${e.message}") }
+                toast("Profil otomatis aktif. Tekan lama game untuk memilih profilnya")
+            } else AutoProfileService.stop(this)
+            window.decorView.postDelayed({ updateAutoProfileUi() }, 500)
+        }
+        updateAutoProfileUi()
         // lainnya
         val swDebug = findViewById<Switch>(R.id.swDebug)
         val btnLog = findViewById<View>(R.id.btnDebugLog)
@@ -2029,6 +2112,16 @@ class MainActivity : Activity() {
         swFpsCompact?.alpha = if (on) 1f else 0.5f
         btnFpsReset?.isEnabled = on
         btnFpsReset?.alpha = if (on) 1f else 0.5f
+    }
+
+    private fun updateAutoProfileUi() {
+        val on = AutoProfileService.running
+        swAutoProfile?.let { it.isChecked = on }
+        tvAutoState?.text = when {
+            !on -> "Nonaktif"
+            gameProfiles.isEmpty() -> "Belum ada game"
+            else -> "${gameProfiles.size} game"
+        }
     }
 
     private fun applyDns() {

@@ -38,6 +38,15 @@
         </LinearLayout>
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_card" android:orientation="vertical" android:padding="16dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Profil otomatis per game" android:textColor="@color/t_on_surface" android:textSize="16sp" android:textStyle="bold"/>
+                <TextView android:id="@+id/tvAutoState" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_chip" android:paddingStart="8dp" android:paddingTop="3dp" android:paddingEnd="8dp" android:paddingBottom="3dp" android:text="Nonaktif" android:textColor="@color/t_on_container" android:textSize="11sp" android:textStyle="bold"/>
+            </LinearLayout>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Saat game dibuka, profil yang dipilih untuk game itu diterapkan. Saat game ditutup, profil kembali ke Harian. Tekan lama sebuah game di daftar untuk memilih profilnya." android:textColor="@color/t_on_variant" android:textSize="12sp" android:lineSpacingExtra="2dp"/>
+            <Switch android:id="@+id/swAutoProfile" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:minHeight="48dp" android:text="Aktifkan profil otomatis" android:textColor="@color/t_on_surface"/>
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_card" android:orientation="vertical" android:padding="16dp">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Lainnya" android:textColor="@color/t_on_surface" android:textSize="16sp" android:textStyle="bold"/>
             <EditText android:id="@+id/etAuthor" style="@style/Tweak.Input" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Nama author untuk script yang disimpan" android:inputType="text" android:singleLine="true"/>
             <Switch android:id="@+id/swDebug" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="Mode debug" android:textColor="@color/t_on_surface"/>
